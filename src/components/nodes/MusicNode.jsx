@@ -251,7 +251,7 @@ export const MusicNode = ({
       }}
       className={`border border-grey-medium/80 shadow-md ${node.data?.justMaterialized ? 'animate-materialize' : ''}`}
     >
-      {/* 🎵 1. TOP ACOUSTIC HERO DECK (Compact ~135px, Not Stretched Skyscraper) */}
+      {/* 1. TOP ACOUSTIC HERO DECK (Compact ~135px, Not Stretched Skyscraper) */}
       <div className="-mx-4 -mt-4 mb-3 p-3.5 bg-gradient-to-b from-[#181920] via-[#121318] to-[#0A0B0E] border-b border-white/10 text-white select-none relative overflow-hidden rounded-t-[14px]">
         {/* Ambient Artwork Glow */}
         {effectiveArtwork && (
@@ -331,7 +331,7 @@ export const MusicNode = ({
           </div>
         </div>
 
-        {/* 🎚️ Row 2: SoundCloud-Style Waveform with Real-Time Playhead & Telegram Volume Control */}
+        {/* Row 2: SoundCloud-Style Waveform with Real-Time Playhead & Telegram Volume Control */}
         <div className="mt-3 pt-2 border-t border-white/10 relative z-10">
           <div className="flex items-center justify-between text-[8.5px] font-mono text-white/70 mb-1 select-none">
             <span className="flex items-center gap-1.5">
@@ -346,7 +346,7 @@ export const MusicNode = ({
                 {formatTime(activeTime)} / {formatTime(activeDuration)}
               </span>
 
-              {/* 🔊 Telegram-Style Volume Changer */}
+              {/* Telegram-Style Volume Changer */}
               <div
                 data-interactive="true"
                 onPointerDown={(e) => e.stopPropagation()}
@@ -449,7 +449,7 @@ export const MusicNode = ({
         </div>
       </div>
 
-      {/* 📋 2. HEADER & METADATA */}
+      {/* 2. HEADER & METADATA */}
       <div className="flex items-center justify-between mb-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
@@ -462,17 +462,17 @@ export const MusicNode = ({
         </span>
       </div>
 
-      {/* 🏷️ 3. TITLE */}
+      {/* 3. TITLE */}
       <h3 className="font-display text-[13px] font-semibold text-text-primary mb-1.5 leading-snug line-clamp-2">
         {data.title || `${trackTitle} // ${artist}`}
       </h3>
 
-      {/* 📝 4. SYNTHESIS DOSSIER */}
+      {/* 4. SYNTHESIS DOSSIER */}
       <p className={`text-[10px] text-text-secondary leading-[1.5] mb-3 ${descClampClass}`}>
         {data.description || data.detailedSynthesis || `Harmonic analysis, rhythmic syncopation, and stylistic genesis of ${trackTitle}.`}
       </p>
 
-      {/* 🔗 6. FOOTER */}
+      {/* 6. FOOTER */}
       <div className="pt-2 border-t border-grey-medium/60 flex items-center justify-between text-text-muted font-mono text-[8px]">
         <span className="truncate max-w-[180px]">{data.source || 'PSYCHIS Acoustic Mesh'}</span>
         <button

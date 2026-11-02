@@ -8,3 +8,4 @@ openai>=1.14.0
 python-dotenv>=1.0.1
 requests>=2.31.0
 ddgs>=9.16.0
+psycopg[binary]>=3.2,<4

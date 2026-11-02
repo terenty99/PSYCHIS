@@ -5,8 +5,8 @@
 
 import {
   fetchLiveArchivalPhotos,
-  searchWebVideos,
-  searchMusicTracks,
+  searchWebVideos as rawSearchWebVideos,
+  searchMusicTracks as rawSearchMusicTracks,
   cleanDomainFromUrl,
   GLOBAL_CANVAS_SEEN_PHOTOS,
   GLOBAL_CANVAS_SEEN_AUTHORS,
@@ -570,7 +570,11 @@ export async function enrichNodeWithRealPhotos(
   query,
   workspaceName = "",
   existingNodes = [],
+  capture = null,
 ) {
+  const wrap = (name, execute) => (...args) => capture ? capture.tool(name, { args }, () => execute(...args)) : execute(...args);
+  const searchWebVideos = wrap("video.search", rawSearchWebVideos);
+  const searchMusicTracks = wrap("music.search", rawSearchMusicTracks);
   if (!node || typeof node !== "object") return node;
   if (node._isEnriched) return node;
   node._isEnriched = true;
@@ -861,6 +865,7 @@ export async function enrichNodeWithRealPhotos(
           count: 8,
           contextHint: node.category || node.title || "",
           seenClusterUrls,
+          capture,
         });
         if (realPhotos && realPhotos.length > 0) {
           node.photos = realPhotos;
@@ -989,6 +994,7 @@ export async function enrichNodeWithRealPhotos(
                   count: 6,
                   contextHint: branchContext,
                   seenClusterUrls,
+                  capture,
                 });
 
                 if (Array.isArray(bPhotos) && bPhotos.length > 0) {
@@ -1429,6 +1435,8 @@ export async function queryGroqDirect(rawParams) {
   const params =
     typeof rawParams === "string" ? { query: rawParams } : rawParams || {};
   const query = String(params.query || "").trim();
+  const capture = params.capture || null;
+  const modelFetch = capture ? capture.fetchModel : fetch;
   const activeNodeContext = params.activeNodeContext || null;
   const workspaceName = params.workspaceName || "";
   const existingNodes = params.existingNodes || [];
@@ -1462,6 +1470,7 @@ export async function queryGroqDirect(rawParams) {
         ? `${query} актуальный курс котировка уровень цена сегодня`
         : query;
       const tRes = await searchTavily({
+        capture,
         query: searchTarget,
         apiKey: tavilyKey,
         maxResults: 5,
@@ -1506,7 +1515,7 @@ export async function queryGroqDirect(rawParams) {
 
   for (const currentModel of candidateModels) {
     try {
-      const res = await fetch(
+      const res = await modelFetch(
         "https://api.groq.com/openai/v1/chat/completions",
         {
           method: "POST",
@@ -1525,7 +1534,6 @@ export async function queryGroqDirect(rawParams) {
                   ANSWER_FORMAT_INSTRUCTIONS +
                   "\nIMPORTANT: Return valid JSON only.",
               },
-              ,
               { role: "user", content: userContent },
             ],
             temperature: 0.6,
@@ -1619,6 +1627,7 @@ export async function queryGroqDirect(rawParams) {
               query,
               workspaceName,
               existingNodes,
+              capture,
             );
           } catch (_) {
             node = rawNode;
@@ -1631,12 +1640,14 @@ export async function queryGroqDirect(rawParams) {
             query,
             workspaceName,
             existingNodes,
+            capture,
           );
         } catch (_) {
           node = rawNode;
         }
       }
 
+      capture?.selectModel();
       return {
         success: true,
         node,
@@ -1656,6 +1667,7 @@ export async function queryGroqDirect(rawParams) {
 
   // If all Groq models failed, but Tavily returned live web data, synthesize a verified node directly from Tavily
   if (tavilyData && (tavilyData.results?.length > 0 || tavilyData.answer)) {
+    capture?.clearModel();
     console.log(
       "[Synthesizing verified web node directly from live Tavily search results]",
     );
@@ -1891,6 +1903,7 @@ export async function fetchAiCuratedPhotos({
   count = 4,
   contextHint = "",
   seenClusterUrls = new Set(),
+  capture = null,
 }) {
   const searchTerm = (query || nodeTitle || "").trim();
 
@@ -1901,16 +1914,19 @@ export async function fetchAiCuratedPhotos({
       description: nodeDescription || "",
       visualSearchQuery: query || "",
     };
-    const livePhotos = await fetchLiveArchivalPhotos(
+    const execute = () => fetchLiveArchivalPhotos(
       searchTerm,
       count,
       contextHint,
       seenClusterUrls,
       nodeContext,
     );
+    const livePhotos = capture
+      ? await capture.tool("image.search", { searchTerm, count, contextHint, nodeContext, seen_urls: [...seenClusterUrls] }, execute)
+      : await execute();
     if (livePhotos && livePhotos.length > 0) {
       try {
-        recordTelemetryInteraction({
+        if (!capture) recordTelemetryInteraction({
           instruction: `Visual search: ${searchTerm}`,
           input: { searchTerm, count, contextHint, nodeTitle, nodeCategory },
           output: livePhotos,

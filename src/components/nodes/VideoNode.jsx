@@ -158,7 +158,7 @@ export const VideoNode = ({
       }}
       className={`border border-grey-medium/80 ${node.data?.justMaterialized ? 'animate-materialize' : ''} ${isTheater ? 'shadow-[0_20px_50px_rgba(0,0,0,0.25)] ring-1 ring-amber-500/30' : ''}`}
     >
-      {/* 🎬 1. TOP VIDEO VIEWPORT (Strictly on Top) */}
+      {/* 1. TOP VIDEO VIEWPORT (Strictly on Top) */}
       <div
         className="-mx-4 -mt-4 mb-3.5 relative bg-[#0C0D10] border-b border-[#22242B] overflow-hidden select-none group/player"
         onMouseMove={handleUserActivity}
@@ -251,7 +251,7 @@ export const VideoNode = ({
             </div>
           )}
 
-          {/* 📺 Top-Right Theater Mode Toggle (Available in both cover and playing mode) */}
+          {/* Top-Right Theater Mode Toggle (Available in both cover and playing mode) */}
           <div className="absolute top-2.5 right-2.5 z-20 pointer-events-auto">
             <button
               type="button"
@@ -273,7 +273,7 @@ export const VideoNode = ({
         </div>
       </div>
 
-      {/* 📋 2. HEADER & METADATA */}
+      {/* 2. HEADER & METADATA */}
       <div className="flex items-center justify-between mb-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
@@ -286,17 +286,17 @@ export const VideoNode = ({
         </span>
       </div>
 
-      {/* 🏷️ 3. TITLE */}
+      {/* 3. TITLE */}
       <h3 className="font-display text-[13.5px] font-semibold text-text-primary mb-1.5 leading-snug line-clamp-2">
         {data.title || 'Practical Video Demonstration'}
       </h3>
 
-      {/* 📝 4. SYNTHESIS DOSSIER */}
+      {/* 4. SYNTHESIS DOSSIER */}
       <p className={`text-[10px] text-text-secondary leading-[1.5] mb-3 ${descClampClass}`}>
         {data.description || data.detailedSynthesis || 'Step-by-step practical procedural demonstration and audiovisual analysis.'}
       </p>
 
-      {/* 🔗 6. FOOTER */}
+      {/* 6. FOOTER */}
       <div className="pt-2 border-t border-grey-medium/60 flex items-center justify-between text-text-muted font-mono text-[8px]">
         <span className="truncate max-w-[180px]">{data.source || 'PSYCHIS Video Stream'}</span>
         <button

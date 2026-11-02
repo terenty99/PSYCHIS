@@ -37,7 +37,9 @@ import {
   extractStructuredPriceQuote,
   getStoredAiMode,
   getStoredBackendUrl,
-  recordTelemetryInteraction,
+  getStoredGroqKey,
+  getStoredYouTubeKey,
+  getStoredSpotifyCredentials,
   isResearchQuery,
   applyResearchIntent,
 } from "./utils/engineClient";
@@ -57,6 +59,9 @@ import { autoTidyNodes } from "./utils/convexHull";
 import { getOrParseHtml } from "./utils/webPageLoader";;
 import { FileUp } from "lucide-react";
 import { INITIAL_NODES, INITIAL_EDGES } from "./utils/initialWorkspace";
+import { createCaptureClient, newCaptureId } from "./utils/captureClient.js";
+import { createCaptureTrace } from "./utils/captureTrace.js";
+import { snapshotGraph, graphDelta, validateGraph } from "./utils/captureGraph.js";
 
 const NewInvestigationModal = lazy(() =>
   import("./components/ui/NewInvestigationModal").then((m) => ({
@@ -74,10 +79,7 @@ const AccessKeyModal = lazy(() =>
   })),
 );
 
-// 5-minute TTL cache for deterministic web page parsing with FIFO eviction
-const WEB_PAGE_CACHE_TTL = 5 * 60 * 1000; // 300,000 ms
-const WEB_PAGE_CACHE_MAX = 50;
-const webPageCache = new Map();
+
 
 export function App() {
   // Multi-Workspace Storage & Active Board State
@@ -129,6 +131,46 @@ export function App() {
         )
       : INITIAL_EDGES;
   });
+
+  const captureWorkspaceRef = useRef(activeWorkspaceId);
+  captureWorkspaceRef.current = activeWorkspaceId;
+  const pendingGraphCapturesRef = useRef(new Map());
+  const captureClient = useMemo(() => createCaptureClient({
+    backendUrl: getStoredBackendUrl,
+    getSecrets: () => [getStoredGroqKey(), getStoredTavilyKey(), getStoredYouTubeKey(), ...Object.values(getStoredSpotifyCredentials())],
+    onStatus: (status) => {
+      if (["not_queued", "rejected", "queue_error"].includes(status.state)) console.warn("[Capture]", status);
+    },
+  }), []);
+  useEffect(() => {
+    captureClient.start();
+    return () => captureClient.stop();
+  }, [captureClient]);
+  useEffect(() => {
+    for (const [interactionId, pending] of pendingGraphCapturesRef.current) {
+      if (pending.workspaceId !== activeWorkspaceId) {
+        pendingGraphCapturesRef.current.delete(interactionId);
+        void pending.trace.emit("interaction.cancelled", { reason: "workspace_changed" });
+        continue;
+      }
+      let after;
+      try { after = snapshotGraph(nodes, edges); }
+      catch {
+        pendingGraphCapturesRef.current.delete(interactionId);
+        void pending.trace.emit("interaction.failed", { error_type: "GraphSerializationError" });
+        continue;
+      }
+      if (!pending.nodeIds.every((id) => after.nodes.some((node) => node.id === id)) || !pending.edgeIds.every((id) => after.edges.some((edge) => edge.id === id))) continue;
+      pendingGraphCapturesRef.current.delete(interactionId);
+      void pending.trace.emit("graph.applied", {
+        workspace_id: activeWorkspaceId, graph_after: after, delta: graphDelta(pending.before, after),
+        created_node_ids: pending.nodeIds, created_edge_ids: pending.edgeIds,
+        validation_passed: validateGraph(after), capture_writes_complete: pending.trace.writesComplete(),
+        coverage_complete: pending.trace.isComplete(), model_request_id: pending.trace.modelRequestId(),
+        trajectory_id: pending.trace.trajectoryId(),
+      });
+    }
+  }, [nodes, edges, activeWorkspaceId]);
 
   const [pan, setPan] = useState(() => currentWorkspace?.pan || { x: 0, y: 0 });
   const [zoom, setZoom] = useState(() => currentWorkspace?.zoom || 1);
@@ -1184,6 +1226,16 @@ export function App() {
     }
 
     const effectiveSourceId = sourceNodeId || null;
+    const interactionId = newCaptureId();
+    const trace = createCaptureTrace(captureClient, interactionId);
+    const captureWorkspaceId = activeWorkspaceId;
+    let graphBefore;
+    try { graphBefore = snapshotGraph(nodes, edges); }
+    catch { graphBefore = { nodes: [], edges: [] }; trace.markIncomplete(); }
+    const contextNodes = [...graphBefore.nodes.filter((node) => node.id === effectiveSourceId), ...graphBefore.nodes.filter((node) => node.id !== effectiveSourceId)].slice(0, 15);
+    const contextIds = new Set(contextNodes.map((node) => node.id));
+    let graphScheduled = false;
+    let terminalRecorded = false;
     const effectiveSourceNode = sourceNodeId
       ? nodes.find((n) => n.id === sourceNodeId)
       : null;
@@ -1233,6 +1285,11 @@ export function App() {
 
     try {
       // Immediately spawn the in-canvas progressive construction preview node!
+      await trace.emit("interaction.started", {
+        query: text, workspace_id: captureWorkspaceId, workspace_name: currentWorkspace?.name,
+        active_node_id: effectiveSourceId, graph_before: graphBefore, is_audit: false, task: "spark",
+      });
+      if (signal.aborted) return;
       const previewNode = {
         id: newId,
         type: "generating_preview",
@@ -1280,28 +1337,29 @@ export function App() {
       // 1. Try local backend server if permitted
       if ((aiMode === "auto" || aiMode === "backend") && !signal.aborted) {
         try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 120000);
-
           const response = await fetch(`${backendUrl}/api/spark`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              interaction_id: interactionId,
+              workspace_id: captureWorkspaceId,
+              original_query: text,
+              context_edges: graphBefore.edges.filter((edge) => contextIds.has(edge.source) && contextIds.has(edge.target)).map(({ id, source, target, label, description, relationshipType }) => ({ id, source, target, label, description, relationshipType })),
               query: isUrl
                 ? `Analyze the platform, architecture, and network topology of ${text}`
                 : text,
               active_node_id: effectiveSourceId,
               workspace_name: currentWorkspace?.name || "Applied Kinematics",
-              context_nodes: nodes.slice(0, 15).map((n) => ({
+              context_nodes: contextNodes.map((n) => ({
                 id: n.id,
                 title: n.data?.title,
                 category: n.data?.category,
                 description: n.data?.description,
               })),
             }),
-            signal: controller.signal,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
           });
-          clearTimeout(timeoutId);
+          trace.acceptBackend(response);
 
           if (response.ok) {
             const result = await response.json();
@@ -1310,6 +1368,7 @@ export function App() {
             }
           }
         } catch (err) {
+          trace.markIncomplete();
           console.log(
             "[PSYCHIS Backend unavailable]:",
             err.message,
@@ -1323,6 +1382,7 @@ export function App() {
       if (!synthesizedData && (aiMode === "auto" || aiMode === "direct")) {
         try {
           const result = await queryDirectAi({
+            capture: trace,
             query: isUrl
               ? `Analyze the platform, architecture, and network topology of ${text}`
               : text,
@@ -1349,6 +1409,7 @@ export function App() {
           const tavilyKey = getStoredTavilyKey();
           if (tavilyKey) {
             const tRes = await searchTavily({
+              capture: trace,
               query: text,
               apiKey: tavilyKey,
               includeAnswer: true,
@@ -1465,6 +1526,7 @@ export function App() {
             text,
             currentWorkspace?.name || "",
             nodes,
+            trace,
           );
         } catch (_) {}
       }
@@ -1862,6 +1924,23 @@ export function App() {
         }
       });
 
+      if (captureWorkspaceRef.current !== captureWorkspaceId) {
+        abortController.abort();
+        throw new DOMException("Workspace changed", "AbortError");
+      }
+      if (signal.aborted) return;
+      await trace.emit("graph.proposed", { nodes: snapshotGraph(createdNodes, []).nodes, edges: createdEdges });
+      if (isUrl && !trace.trajectoryId()) trace.markIncomplete();
+      if (captureWorkspaceRef.current !== captureWorkspaceId) {
+        abortController.abort();
+        throw new DOMException("Workspace changed", "AbortError");
+      }
+      if (signal.aborted) return;
+      pendingGraphCapturesRef.current.set(interactionId, {
+        trace, before: graphBefore, workspaceId: captureWorkspaceId,
+        nodeIds: createdNodes.map((node) => node.id), edgeIds: createdEdges.map((edge) => edge.id),
+      });
+      graphScheduled = true;
       setNodes((prev) => {
         const filtered = prev.filter((n) => n.id !== newId);
         return [...filtered, ...createdNodes];
@@ -1873,28 +1952,11 @@ export function App() {
         return [...filtered, ...createdEdges];
       });
 
-      // Stream to psychis.site server for local model training dataset
-      try {
-        recordTelemetryInteraction({
-          instruction: text,
-          input: {
-            active_node_id: effectiveSourceId,
-            workspace_name: currentWorkspace?.name || "Applied Kinematics",
-            is_url: isUrl,
-            total_created_nodes: createdNodes.length,
-          },
-          output: primaryNode.data,
-          structured_output: {
-            primaryNode: primaryNode.data,
-            branchNodes: createdNodes.slice(1).map((bn) => bn.data),
-            edges: createdEdges,
-          },
-          action_type: isUrl ? "url_investigation" : "spark_prompt",
-          workspace_name: currentWorkspace?.name || "Applied Kinematics",
-          client_handle: currentUser?.handle || "Researcher",
-        });
-      } catch (_) {}
     } catch (clusterErr) {
+      pendingGraphCapturesRef.current.delete(interactionId);
+      terminalRecorded = true;
+      await trace.emit(signal.aborted ? "interaction.cancelled" : "interaction.failed", { error_type: clusterErr.name });
+      if (captureWorkspaceRef.current !== captureWorkspaceId) return;
       if (signal?.aborted) {
         setNodes((prev) =>
           prev.filter((n) => n.id !== newId && n.type !== "generating_preview"),
@@ -1919,11 +1981,18 @@ export function App() {
       setEdges((prev) => prev.filter((e) => e.id !== tempEdgeId && !e.id?.startsWith('preview-edge-')));
       alert('Search failed. Check the server connection and provider configuration, then try again.');
     } finally {
+      if (signal.aborted && !graphScheduled && !terminalRecorded) {
+        await trace.emit("interaction.cancelled", { reason: "aborted_before_graph_commit" });
+        if (captureWorkspaceRef.current === captureWorkspaceId) {
+          setNodes((prev) => prev.filter((node) => node.id !== newId || !node.data?.isGenerating));
+          setEdges((prev) => prev.filter((edge) => edge.id !== tempEdgeId));
+        }
+      }
       if (activeSparkNodeIdRef.current === newId) {
         activeSparkNodeIdRef.current = null;
         activeSparkAbortRef.current = null;
+        setIsSparkGenerating(false);
       }
-      setIsSparkGenerating(false);
     }
   };
 
@@ -2014,57 +2083,6 @@ export function App() {
       domain = url;
     }
 
-    // Helper: fetch HTML text with 10s AbortController timeout
-    const fetchHtmlWithTimeout = async (targetUrl, timeoutMs = 10000) => {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const response = await fetch(targetUrl, {
-          signal: controller.signal,
-          headers: {
-            Accept:
-              "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          },
-        });
-        clearTimeout(timeoutId);
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return await response.text();
-      } catch (err) {
-        clearTimeout(timeoutId);
-        throw err;
-      }
-    };
-
-    // Helper: fetch and parse HTML with 5-minute TTL cache and FIFO eviction
-    const getOrParseHtml = async (targetUrl) => {
-      const now = Date.now();
-      if (webPageCache.has(targetUrl)) {
-        const cached = webPageCache.get(targetUrl);
-        if (now - cached.timestamp < WEB_PAGE_CACHE_TTL) {
-          return cached.data;
-        }
-        webPageCache.delete(targetUrl);
-      }
-
-      try {
-        const html = await fetchHtmlWithTimeout(targetUrl, 10000);
-        const parsed = await parseWebPage(html, targetUrl);
-        if (parsed && parsed.success) {
-          if (webPageCache.size >= WEB_PAGE_CACHE_MAX) {
-            const oldestKey = webPageCache.keys().next().value;
-            if (oldestKey) webPageCache.delete(oldestKey);
-          }
-          webPageCache.set(targetUrl, { data: parsed, timestamp: now });
-          return parsed;
-        }
-        return null;
-      } catch (err) {
-        console.warn("Deterministic web parsing fetch/parse error:", err);
-        return null;
-      }
-    };
 
     try {
       // 1. Quick pre-detection for video and Spotify

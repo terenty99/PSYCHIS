@@ -69,7 +69,16 @@ export function setStoredTavilyDepth(depth) {
  * @param {boolean} [options.includeImages] - Whether to return related image URLs
  * @returns {Promise<{ success: boolean, answer?: string, results: Array<{title: string, url: string, content: string, score: number}>, images?: Array<string>, error?: string }>}
  */
-export async function searchTavily({
+export async function searchTavily(options) {
+  const { capture, query, searchDepth, maxResults = 5, includeAnswer = true, includeImages = true } = options;
+  if (!capture) return searchTavilyUntraced(options);
+  return capture.tool("tavily.search", {
+    query: query.trim(), search_depth: searchDepth || getStoredTavilyDepth(),
+    max_results: Math.min(Math.max(maxResults, 1), 10), include_answer: includeAnswer, include_images: includeImages,
+  }, () => searchTavilyUntraced(options));
+}
+
+async function searchTavilyUntraced({
   query,
   apiKey,
   searchDepth,
@@ -130,6 +139,7 @@ export async function searchTavily({
       answer: data.answer || '',
       results: Array.isArray(data.results) ? data.results : [],
       images: Array.isArray(data.images) ? data.images : [],
+      raw_response: data,
     };
   } catch (err) {
     const isTimeout = err.name === 'AbortError';

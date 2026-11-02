@@ -1142,7 +1142,7 @@ export const SpatialCanvas = ({
             <span>Form Cluster</span>
           </button>
 
-          {/* [☍ Chain / Link] */}
+          {/* [Chain / Link] */}
           <button
             type="button"
             onClick={() => onChainNodes?.(effectiveSelectedIds)}
@@ -1164,7 +1164,7 @@ export const SpatialCanvas = ({
             <span>Tidy</span>
           </button>
 
-          {/* [🗑 Delete] */}
+          {/* [Delete] */}
           <button
             type="button"
             onClick={() => onDeleteSelectedNodes?.(effectiveSelectedIds)}

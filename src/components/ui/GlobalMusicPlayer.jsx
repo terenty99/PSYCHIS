@@ -150,7 +150,7 @@ export const GlobalMusicPlayer = () => {
           </button>
         )}
 
-        {/* 🔊 Telegram-Style Expanding Volume Control */}
+        {/* Telegram-Style Expanding Volume Control */}
         <div
           ref={volumeRef}
           onMouseEnter={() => setIsVolumeHovered(true)}

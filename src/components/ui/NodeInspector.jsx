@@ -1102,7 +1102,7 @@ export const NodeInspector = ({
               )}
 
               
-              {/* 🎵 DEEP MUSIC & FULL TRACK INSPECTION PANEL */}
+              {/* DEEP MUSIC & FULL TRACK INSPECTION PANEL */}
               {(nodeData?.type === 'music' || data.mediaType === 'music' || Boolean(data.musicData) || Boolean(data.tracks)) && (
                 <section className="bg-gradient-to-br from-[#181920] via-[#111218] to-[#0A0B0E] border border-amber-500/30 rounded-2xl p-4 shadow-md text-white flex flex-col gap-4 select-none">
                   <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
@@ -1185,7 +1185,7 @@ export const NodeInspector = ({
                 </section>
               )}
 
-              {/* 🎬 DEEP VIDEO MASTERCLASS INSPECTION PANEL */}
+              {/* DEEP VIDEO MASTERCLASS INSPECTION PANEL */}
               {(nodeData?.type === 'video' || data.mediaType === 'video' || Boolean(data.videoData) || Boolean(data.videoQuery)) && (
                 <section className="bg-gradient-to-br from-[#16171E] via-[#0F1015] to-[#0A0B0E] border border-red-500/30 rounded-2xl p-4 shadow-md text-white flex flex-col gap-3 select-none">
                   <div className="flex items-center justify-between border-b border-white/10 pb-2.5">

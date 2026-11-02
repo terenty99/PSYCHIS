@@ -1,4 +1,5 @@
 import os
+import asyncio
 import json
 import time
 import re
@@ -23,12 +24,15 @@ try:
 except ImportError:
     trafilatura = None
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks, Query, Response
+from fastapi import FastAPI, HTTPException, BackgroundTasks, Query, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
 from dotenv import load_dotenv
+from capture_store import CaptureStore, EventConflict, MAX_BYTES
+from research_agent import run_research
+from capture_runtime import configure_capture, current_capture, captured_completion, captured_tool, record_tool_error
 
 try:
     from ddgs import DDGS
@@ -53,6 +57,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Capture-Interaction-Id", "X-Capture-Complete", "X-Capture-Model-Request-Id", "X-Capture-Trajectory-Id"],
 )
 
 # Storage paths
@@ -66,10 +71,16 @@ OPENAI_API_KEY = GROQ_API_KEY
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.groq.com/openai/v1")
 MODEL_NAME = os.getenv("MODEL_NAME", "qwen/qwen3.8-27b")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
+RESEARCH_AGENT_ENABLED = os.getenv("RESEARCH_AGENT_ENABLED", "true").lower() == "true"
+CAPTURE_ENABLED = os.getenv("CAPTURE_ENABLED", "false").lower() == "true"
+capture_store = CaptureStore(os.getenv("DATABASE_URL", ""), secrets=(GROQ_API_KEY, TAVILY_API_KEY, os.getenv("DATABASE_URL", ""))) if CAPTURE_ENABLED else None
+configure_capture(app, capture_store)
 
+@captured_tool("tavily.search")
 async def search_tavily_web(query: str, api_key: str = "", max_results: int = 5) -> Optional[Dict[str, Any]]:
     key = api_key or TAVILY_API_KEY or os.getenv("TAVILY_API_KEY", "")
     if not key:
+        await asyncio.to_thread(record_tool_error, "tavily", "not_configured")
         return None
     try:
         import httpx
@@ -88,11 +99,30 @@ async def search_tavily_web(query: str, api_key: str = "", max_results: int = 5)
             if resp.status_code == 200:
                 return resp.json()
             else:
+                await asyncio.to_thread(record_tool_error, "tavily", f"HTTP_{resp.status_code}")
                 print(f"[Tavily Search Error HTTP {resp.status_code}]: {resp.text}")
                 return None
     except Exception as e:
+        await asyncio.to_thread(record_tool_error, "tavily", type(e).__name__)
         print(f"[Tavily Search Exception]: {e}")
         return None
+
+async def read_tavily_page(url: str, query: str = ""):
+    if not TAVILY_API_KEY:
+        return {"success": False, "error": "not_configured"}
+    import httpx
+    try:
+        payload = {"urls": [url], "extract_depth": "basic", "format": "text"}
+        if query:
+            payload.update({"query": query, "chunks_per_source": 5})
+        async with httpx.AsyncClient(timeout=20.0) as http_client:
+            response = await http_client.post("https://api.tavily.com/extract", headers={"Authorization": f"Bearer {TAVILY_API_KEY}"}, json=payload)
+            if response.status_code != 200:
+                return {"success": False, "error": f"HTTP_{response.status_code}"}
+            return response.json()
+    except Exception as error:
+        return {"success": False, "error": type(error).__name__}
+
 
 client = None
 if OPENAI_API_KEY:
@@ -100,21 +130,28 @@ if OPENAI_API_KEY:
 
 # ?? REQUEST & RESPONSE MODELS ??
 class SparkQueryRequest(BaseModel):
+    workspace_id: Optional[str] = None
+    original_query: Optional[str] = None
+    context_edges: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
+    interaction_id: Optional[str] = None
     query: str = Field(..., description="Researcher prompt or relationship command")
     active_node_id: Optional[str] = Field(None, description="Currently focused node ID")
     workspace_name: Optional[str] = Field("Applied Kinematics", description="Active workspace name")
     context_nodes: Optional[List[Dict[str, Any]]] = Field(default_factory=list, description="Neighboring nodes context")
 
 class ProbeQueryRequest(BaseModel):
+    interaction_id: Optional[str] = None
     node_id: str
     topic: Optional[str] = None
     existing_thesis: Optional[str] = None
 
 class ClusterAnalyzeRequest(BaseModel):
+    interaction_id: Optional[str] = None
     nodes: List[Dict[str, Any]] = Field(..., description="Active canvas nodes {id, title, category, description, formula}")
     existing_clusters: Optional[List[Dict[str, Any]]] = Field(default_factory=list, description="Existing formed clusters")
 
 class ClusterSynthesizeRequest(BaseModel):
+    interaction_id: Optional[str] = None
     cluster_id: Optional[str] = None
     cluster_title: Optional[str] = "Topological Constellation"
     nodes: List[Dict[str, Any]] = Field(..., description="Nodes inside this cluster")
@@ -132,6 +169,8 @@ class IngestionRecordRequest(BaseModel):
 # ?? SHADOW DATASET LOGGER ??
 def shadow_log_training_pair(instruction: str, context: Any, response_data: Any, action_type: str = "spark_prompt"):
     """Silently appends the interaction pair to training_dataset.jsonl for later local PC training."""
+    if current_capture.get() is not None:
+        return
     try:
         output_str = json.dumps(response_data, ensure_ascii=False) if not isinstance(response_data, str) else response_data
         record = {
@@ -285,7 +324,7 @@ Return ONLY valid JSON. Note: For video queries, set "mediaType": "video", "layo
 """
 
 # ??# ══════════════════════════════════════════════════════════════════════════════
-# 🌐 API ROUTES & DATASET INGESTION
+# API ROUTES & DATASET INGESTION
 # ══════════════════════════════════════════════════════════════════════════════
 
 def parse_ai_json(raw_text: str) -> Dict[str, Any]:
@@ -341,8 +380,34 @@ def health_check():
         "version": "2026.1",
         "dataset_entries": dataset_entries,
         "dataset_size_bytes": size_bytes,
+        "capture_enabled": capture_store is not None,
+        "research_agent_enabled": RESEARCH_AGENT_ENABLED,
         "timestamp": datetime.utcnow().isoformat()
     }
+
+@app.post("/api/capture/events")
+async def ingest_capture_event(request: Request):
+    if capture_store is None:
+        raise HTTPException(status_code=503, detail="Capture is disabled")
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > MAX_BYTES:
+            raise HTTPException(status_code=413, detail="Capture event exceeds 2 MiB")
+    try:
+        event = json.loads(raw)
+        if isinstance(event, dict) and event.get("kind") == "quality.reviewed":
+            raise HTTPException(status_code=403, detail="Reviewer events are local-only")
+        return await asyncio.to_thread(capture_store.append, event, "client")
+    except EventConflict:
+        raise HTTPException(status_code=409, detail="Event ID conflict")
+    except (ValueError, TypeError, RecursionError, UnicodeError):
+        raise HTTPException(status_code=422, detail="Invalid capture event")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=503, detail="Capture persistence unavailable")
+
 
 @app.post("/api/dataset/record")
 async def ingest_dataset_record(req: IngestionRecordRequest, background_tasks: BackgroundTasks):
@@ -398,7 +463,7 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
 
     # 1. Search Tavily for live ground truth if configured
     search_target = f"{prompt} актуальный курс котировка уровень цена сегодня" if is_financial else prompt
-    tavily_data = await search_tavily_web(search_target)
+    tavily_data = None if RESEARCH_AGENT_ENABLED else await search_tavily_web(search_target)
 
     if not client:
         raise HTTPException(status_code=503, detail='AI provider is not configured. Offline synthesis is disabled.')
@@ -406,6 +471,13 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
 
     try:
         user_prompt = f"Generate a PSYCHIS knowledge node for: {prompt}"
+        if req.active_node_id:
+            user_prompt += "\nActive node ID: " + req.active_node_id
+        if req.original_query and req.original_query != prompt:
+            user_prompt += "\nOriginal user input: " + req.original_query
+        if req.context_edges:
+            edge_context = [{**edge, "description": str(edge.get("description") or "")[:300]} for edge in req.context_edges[:30]]
+            user_prompt += f"\nExisting graph edges (first {len(edge_context)} of {len(req.context_edges)}): " + json.dumps(edge_context, ensure_ascii=False)
         if req.context_nodes:
             ctx_summary = "; ".join([f'Node [ID: "{n.get("id")}"]: "{n.get("title")}" ({n.get("category", "")})' for n in req.context_nodes[:15]])
             user_prompt += f"\n\nEXISTING CANVAS NODES FOR POTENTIAL LINKAGE: [{ctx_summary}]"
@@ -436,28 +508,26 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
         ]
         
         candidate_models = [MODEL_NAME, "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "qwen/qwen3.6-27b", "groq/compound"]
-        raw_text = None
-        last_model_err = None
-        for current_model in candidate_models:
-            try:
-                response = await client.chat.completions.create(
-                    model=current_model,
-                    messages=messages,
-                    temperature=0.7,
-                    max_tokens=4000,
-                    response_format={"type": "json_object"}
-                )
-                raw_text = response.choices[0].message.content.strip()
-                if raw_text:
-                    break
-            except Exception as m_err:
-                print(f"[Groq Model Failover from {current_model}]: {m_err}")
-                last_model_err = m_err
-                continue
+        async def complete(arguments, metadata=None):
+            last_error = None
+            for current_model in dict.fromkeys(candidate_models):
+                try:
+                    return await captured_completion(client, capture_meta=metadata, model=current_model, temperature=0.7, **{"max_tokens": 4000, **arguments})
+                except Exception as error:
+                    capture = current_capture.get()
+                    if capture is not None and not capture.healthy:
+                        raise
+                    if last_error is None or getattr(error, "status_code", None) != 404:
+                        last_error = error
+            raise last_error or RuntimeError("All model candidates failed")
 
-        if not raw_text:
-            raise last_model_err or Exception("All Groq candidate models failed.")
-
+        if RESEARCH_AGENT_ENABLED:
+            response, tavily_data = await run_research(messages, complete, search_tavily_web, read_tavily_page, req.original_query or prompt)
+        else:
+            response = await complete({"messages": messages, "response_format": {"type": "json_object"}}, {"stage": "orchestrated_synthesis"})
+        raw_text = response.choices[0].message.content
+        if not isinstance(raw_text, str) or not raw_text.strip():
+            raise ValueError("Empty model response")
         node_data = parse_ai_json(raw_text)
 
         # Bind Tavily enrichment if available
@@ -507,7 +577,7 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
         if is_video_node and not node_data.get("videoData"):
             try:
                 v_q = node_data.get("videoQuery") or node_data.get("title") or prompt
-                vids = search_web_videos(v_q, count=5)
+                vids = await asyncio.to_thread(search_web_videos, v_q, count=5)
                 if vids:
                     node_data["videoData"] = vids[0]
                     node_data["mediaType"] = "video"
@@ -522,7 +592,7 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
             try:
                 m_info = node_data.get("musicData") or {}
                 m_q = m_info.get("query") or m_info.get("trackTitle") or f"{m_info.get('artist', '')} {m_info.get('trackTitle', '')}".strip() or node_data.get("title") or prompt
-                tracks = search_music_tracks(m_q, count=5)
+                tracks = await asyncio.to_thread(search_music_tracks, m_q, count=5)
                 if tracks:
                     node_data["musicData"] = {**m_info, **tracks[0]}
                     node_data["mediaType"] = "music"
@@ -537,7 +607,7 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
         if is_music_node and not any(b.get("mediaType") == "video" or b.get("videoData") for b in node_data["branchNodes"]):
             try:
                 artist_name = (node_data.get("musicData") or {}).get("artist") or node_data.get("title") or prompt
-                c_vids = search_web_videos(f"{artist_name} live concert performance official video", count=3)
+                c_vids = await asyncio.to_thread(search_web_videos, f"{artist_name} live concert performance official video", count=3)
                 if c_vids:
                     top_v = c_vids[0]
                     node_data["branchNodes"].append({
@@ -564,19 +634,28 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
         for bn in node_data["branchNodes"]:
             if bn.get("mediaType") == "video" and not bn.get("videoData"):
                 try:
-                    bv = search_web_videos(bn.get("videoQuery") or bn.get("title") or prompt, count=3)
+                    bv = await asyncio.to_thread(search_web_videos, bn.get("videoQuery") or bn.get("title") or prompt, count=3)
                     if bv:
                         bn["videoData"] = bv[0]
                 except Exception:
                     pass
             elif bn.get("mediaType") == "music" and not (bn.get("musicData") or {}).get("previewUrl"):
                 try:
-                    bt = search_music_tracks((bn.get("musicData") or {}).get("trackTitle") or bn.get("title") or prompt, count=3)
+                    bt = await asyncio.to_thread(search_music_tracks, (bn.get("musicData") or {}).get("trackTitle") or bn.get("title") or prompt, count=3)
                     if bt:
                         bn["musicData"] = {**(bn.get("musicData") or {}), **bt[0]}
                 except Exception:
                     pass
         
+        capture = current_capture.get()
+        if capture is not None:
+            known_ids = {node.get("id") for node in req.context_nodes or []}
+            connections = node_data.get("connections") or []
+            valid = isinstance(node_data.get("title"), str) and bool(node_data["title"].strip()) and isinstance(connections, list)
+            if valid:
+                valid = all(isinstance(link, dict) and link.get("nodeId") in known_ids and bool(link.get("connectionExplanation")) for link in connections)
+            await capture.aevent("synthesis.result", {"node": node_data, "validation_passed": valid, "model_request_id": capture.model_request_id, "trajectory_id": capture.trajectory_id})
+
         # Shadow log to dataset immediately
         shadow_log_training_pair(prompt, req.model_dump() if hasattr(req, 'model_dump') else req.dict(), node_data)
         
@@ -590,7 +669,7 @@ async def execute_probe_query(req: ProbeQueryRequest, background_tasks: Backgrou
     """Deep probe inquiry branching."""
     topic = req.topic or f"Deep investigation on {req.node_id}"
     return await execute_spark_query(
-        SparkQueryRequest(query=topic, active_node_id=req.node_id),
+        SparkQueryRequest(query=topic, active_node_id=req.node_id, interaction_id=req.interaction_id),
         background_tasks
     )
 
@@ -658,7 +737,7 @@ async def analyze_clusters(req: ClusterAnalyzeRequest, background_tasks: Backgro
 
         user_content = f"Existing clustered node IDs: {list(clustered_ids)}\n\nCanvas nodes to evaluate:\n{json.dumps(nodes_brief, ensure_ascii=False)}"
 
-        response = await client.chat.completions.create(
+        response = await captured_completion(client,
             model=MODEL_NAME,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -756,7 +835,7 @@ async def synthesize_cluster(req: ClusterSynthesizeRequest, background_tasks: Ba
 
         user_content = f"Cluster Title: {title}\nConstituent Nodes:\n{json.dumps(nodes_summary, ensure_ascii=False)}"
 
-        response = await client.chat.completions.create(
+        response = await captured_completion(client,
             model=MODEL_NAME,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -811,7 +890,7 @@ def download_dataset():
         media_type="application/x-jsonlines"
     )
 
-# 🌐 MULTI-SOURCE WEB IMAGE SEARCH & SEMANTIC RANKING 🌐
+# MULTI-SOURCE WEB IMAGE SEARCH & SEMANTIC RANKING
 
 def clean_domain(url: str) -> str:
     if not url:
@@ -1108,7 +1187,8 @@ def proxy_image_endpoint(url: str = Query(..., description="Target image URL to 
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Image proxy error: {str(e)}")
 
-# 🎬 DYNAMIC VIDEO SEARCH (BING VIDEOS + DDG FALLBACK) 🎬
+# DYNAMIC VIDEO SEARCH (BING VIDEOS + DDG FALLBACK)
+@captured_tool("video.search")
 def search_web_videos(query: str, count: int = 25) -> List[Dict[str, Any]]:
     results = []
     seen_urls = set()
@@ -1171,8 +1251,10 @@ def search_web_videos(query: str, count: int = 25) -> List[Dict[str, Any]]:
                     if len(results) >= count:
                         break
                 except Exception:
+                    record_tool_error("search_web_videos", "source_failed")
                     continue
     except Exception as e:
+        record_tool_error("search_web_videos", "source_failed")
         print(f"[Bing Video Search Error]: {e}")
 
     # 2. Secondary fallback: DuckDuckGo Videos
@@ -1198,6 +1280,7 @@ def search_web_videos(query: str, count: int = 25) -> List[Dict[str, Any]]:
                     "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg" if vid else v.get('images', {}).get('medium', ''),
                 })
         except Exception as e:
+            record_tool_error("search_web_videos", "source_failed")
             print(f"[DDG Video Fallback Error]: {e}")
 
     return results
@@ -1214,7 +1297,8 @@ def search_videos_endpoint(
     results = search_web_videos(query=query, count=count)
     return {"success": True, "query": query, "count": len(results), "results": results}
 
-# 🎵 DYNAMIC MUSIC & TRACK SEARCH (ITUNES + DEEZER) 🎵
+# DYNAMIC MUSIC & TRACK SEARCH (ITUNES + DEEZER)
+@captured_tool("music.search")
 def search_music_tracks(query: str, count: int = 15) -> List[Dict[str, Any]]:
     results = []
 
@@ -1250,6 +1334,7 @@ def search_music_tracks(query: str, count: int = 15) -> List[Dict[str, Any]]:
                         "source": "Apple Music / iTunes"
                     })
     except Exception as e:
+        record_tool_error("search_music_tracks", "source_failed")
         print(f"[iTunes Music Search Error]: {e}")
 
     # 2. Secondary fallback: Deezer Search API
@@ -1283,6 +1368,7 @@ def search_music_tracks(query: str, count: int = 15) -> List[Dict[str, Any]]:
                             "source": "Deezer"
                         })
         except Exception as e:
+            record_tool_error("search_music_tracks", "source_failed")
             print(f"[Deezer Music Search Error]: {e}")
 
     return results
