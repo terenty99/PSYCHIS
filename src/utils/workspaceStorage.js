@@ -100,50 +100,40 @@ export const DEFAULT_WORKSPACES = [
   },
 ];
 
-/**
- * Load all workspaces from localStorage
- */
+function withoutPendingGraphItems(workspace) {
+  const { nodes, edges } = workspace;
+  return {
+    ...workspace,
+    nodes: Array.isArray(nodes)
+      ? nodes.filter((node) => node.type !== 'generating_preview' && !node.data?.isGenerating)
+      : [],
+    edges: Array.isArray(edges)
+      ? edges.filter((edge) => !edge.id?.startsWith('preview-edge-') && !edge.data?.isConstructing)
+      : [],
+  };
+}
+
 export function loadSavedWorkspaces() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_WORKSPACES);
     if (!raw) return DEFAULT_WORKSPACES;
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      const sanitized = parsed.map((w) => ({
-        ...w,
-        nodes: Array.isArray(w.nodes)
-          ? w.nodes.filter((n) => n.type !== 'generating_preview' && !n.data?.isGenerating)
-          : [],
-        edges: Array.isArray(w.edges)
-          ? w.edges.filter((e) => !e.id?.startsWith('preview-edge-') && !e.data?.isConstructing)
-          : [],
-      }));
-      if (!sanitized.some((w) => w.id === 'ws-main')) {
-        return [DEFAULT_WORKSPACES[0], ...sanitized];
-      }
-      return sanitized;
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_WORKSPACES;
+
+    const sanitized = parsed.map(withoutPendingGraphItems);
+    if (!sanitized.some((workspace) => workspace.id === 'ws-main')) {
+      return [DEFAULT_WORKSPACES[0], ...sanitized];
     }
-    return DEFAULT_WORKSPACES;
+    return sanitized;
   } catch (e) {
     console.error('Failed to load workspaces from localStorage:', e);
     return DEFAULT_WORKSPACES;
   }
 }
 
-/**
- * Save all workspaces to localStorage
- */
 export function persistWorkspaces(workspaces) {
   try {
-    const sanitized = (workspaces || []).map((w) => ({
-      ...w,
-      nodes: Array.isArray(w.nodes)
-        ? w.nodes.filter((n) => n.type !== 'generating_preview' && !n.data?.isGenerating)
-        : [],
-      edges: Array.isArray(w.edges)
-        ? w.edges.filter((e) => !e.id?.startsWith('preview-edge-') && !e.data?.isConstructing)
-        : [],
-    }));
+    const sanitized = (workspaces || []).map(withoutPendingGraphItems);
     localStorage.setItem(STORAGE_KEY_WORKSPACES, JSON.stringify(sanitized));
   } catch (e) {
     console.error('Failed to persist workspaces to localStorage:', e);

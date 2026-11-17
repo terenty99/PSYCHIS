@@ -198,12 +198,10 @@ export function isPositionColliding(pos, width, height, existingNodes, padding =
 
   for (const node of existingNodes) {
     if (node.hidden) continue;
-    const dims = getNodeDimensions(node);
-    const nW = dims.width;
-    const nH = dims.height;
-    const nPos = node.position || { x: 0, y: 0 };
+    const { width: nodeWidth, height: nodeHeight } = getNodeDimensions(node);
+    const nodePos = node.position || { x: 0, y: 0 };
 
-    if (checkBoundingBoxOverlap(pos, width, height, nPos, nW, nH, padding)) {
+    if (checkBoundingBoxOverlap(pos, width, height, nodePos, nodeWidth, nodeHeight, padding)) {
       return true;
     }
   }
@@ -290,13 +288,10 @@ export function findClusterPositions({
 
   // Calculate average branch dimensions to dynamically scale cluster orbital radius
   let avgBranchWidth = branchWidth;
-  let avgBranchHeight = branchHeight;
 
   if (branchNodes.length > 0) {
-    const totalW = branchNodes.reduce((acc, b) => acc + (getNodeDimensions(b).width), 0);
-    const totalH = branchNodes.reduce((acc, b) => acc + (getNodeDimensions(b).height), 0);
-    avgBranchWidth = totalW / branchNodes.length;
-    avgBranchHeight = totalH / branchNodes.length;
+    const totalWidth = branchNodes.reduce((total, node) => total + getNodeDimensions(node).width, 0);
+    avgBranchWidth = totalWidth / branchNodes.length;
   }
 
   // Dynamic base radius based on primary and branch geometry
@@ -305,20 +300,17 @@ export function findClusterPositions({
   // Organic angle distribution based on total branches
   const angleStep = count > 0 ? (1.65 * Math.PI) / count : Math.PI;
   const initialOffset = (Math.random() * 0.4 - 0.2) * Math.PI;
+  const angularDeltas = [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 0.9, -0.9];
+  const radiusMultipliers = [1.0, 1.15, 1.3, 1.45, 1.65];
 
   for (let idx = 0; idx < count; idx++) {
-    const bNode = branchNodes[idx];
-    const bDims = bNode ? getNodeDimensions(bNode) : { width: branchWidth, height: branchHeight };
-    const bW = bDims.width;
-    const bH = bDims.height;
+    const node = branchNodes[idx];
+    const { width, height } = node ? getNodeDimensions(node) : { width: branchWidth, height: branchHeight };
+    const obstacles = [...existingNodes, ...placedClusterNodes];
 
     // Varied organic distribution angle
     const baseAngle = initialOffset + 0.28 * Math.PI + idx * angleStep;
     let chosenPos = null;
-
-    // Search across angles and expanding radii for each branch
-    const angularDeltas = [0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 0.9, -0.9];
-    const radiusMultipliers = [1.0, 1.15, 1.3, 1.45, 1.65];
 
     outerSearch:
     for (const rMult of radiusMultipliers) {
@@ -330,8 +322,7 @@ export function findClusterPositions({
           y: Math.round(primaryPos.y + Math.sin(testAngle) * (currentRadius * 0.82)),
         };
 
-        const allObstacles = [...existingNodes, ...placedClusterNodes];
-        if (!isPositionColliding(candidate, bW, bH, allObstacles, padding)) {
+        if (!isPositionColliding(candidate, width, height, obstacles, padding)) {
           chosenPos = candidate;
           break outerSearch;
         }
@@ -349,8 +340,8 @@ export function findClusterPositions({
     placedClusterNodes.push({
       id: `__branch_${idx}__`,
       position: chosenPos,
-      width: bW,
-      height: bH,
+      width,
+      height,
     });
 
     branchPositions.push(chosenPos);

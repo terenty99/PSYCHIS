@@ -144,6 +144,18 @@ function cross(o, a, b) {
   return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 }
 
+function buildHullHalf(points) {
+  const hull = [];
+  for (const point of points) {
+    while (hull.length >= 2 && cross(hull[hull.length - 2], hull[hull.length - 1], point) <= 0) {
+      hull.pop();
+    }
+    hull.push(point);
+  }
+  hull.pop();
+  return hull;
+}
+
 /**
  * Computes 2D Convex Hull using Andrew's Monotone Chain algorithm.
  * Returns an array of vertices in counter-clockwise order.
@@ -151,33 +163,9 @@ function cross(o, a, b) {
 export function computeConvexHull(points) {
   if (!points || points.length < 3) return points ? [...points] : [];
 
-  // Sort points primarily by x, secondarily by y
   const sorted = [...points].sort((a, b) => (a.x === b.x ? a.y - b.y : a.x - b.x));
-
-  // Build lower hull
-  const lower = [];
-  for (let i = 0; i < sorted.length; i++) {
-    const p = sorted[i];
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
-      lower.pop();
-    }
-    lower.push(p);
-  }
-
-  // Build upper hull
-  const upper = [];
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    const p = sorted[i];
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
-      upper.pop();
-    }
-    upper.push(p);
-  }
-
-  // Remove the last point of each half because it is repeated at the beginning of the other
-  lower.pop();
-  upper.pop();
-
+  const lower = buildHullHalf(sorted);
+  const upper = buildHullHalf(sorted.reverse());
   return lower.concat(upper);
 }
 
