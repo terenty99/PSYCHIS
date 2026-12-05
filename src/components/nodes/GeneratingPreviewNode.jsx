@@ -41,17 +41,17 @@ export const GeneratingPreviewNode = ({
   }, []);
 
   const STAGES = [
-    'Поиск веб-источников и генерация связей...',
-    'Анализ семантики и контекстной структуры...',
-    'Верификация данных и построение графа...',
-    'Кристаллизация карточки знаний...',
-    'Завершение синтеза и материализация...',
+    'Searching for web sources and connections...',
+    'Analyzing the topic and its context...',
+    'Checking sources and building the graph...',
+    'Drafting the card...',
+    'Finalizing the card...',
   ];
   const statusText = elapsed >= 8
-    ? 'Завершение синтеза и материализация...'
+    ? 'Finalizing the card...'
     : STAGES[Math.min(stage, STAGES.length - 1)];
 
-  const queryText = node.data?.query || node.data?.title || node.title || 'Новая карточка';
+  const queryText = node.data?.query || node.data?.title || node.title || 'New card';
   const posX = Math.round(node.position?.x ?? 0);
   const posY = Math.round(node.position?.y ?? 0);
   const width = node.width || 340;
@@ -74,13 +74,13 @@ export const GeneratingPreviewNode = ({
       onPointerLeave={onPointerLeave}
       onClick={onClick}
       role="article"
-      aria-label={`Синтез карточки: ${queryText}`}
+      aria-label={`Generating card: ${queryText}`}
     >
       {/* 1. Header: Rust Amber Status + [SELECTED] + Node ID Badge */}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-bold text-[#C25E38] uppercase tracking-wider">
           <span className="w-1.5 h-1.5 rounded-full bg-[#C25E38] animate-pulse shrink-0" />
-          <span>СИНТЕЗ КАРТОЧКИ...</span>
+          <span>GENERATING CARD...</span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -97,9 +97,9 @@ export const GeneratingPreviewNode = ({
                 e.stopPropagation();
                 onCancel();
               }}
-              title="Отменить синтез (Esc)"
+              title="Cancel generation (Esc)"
               className="ml-0.5 p-0.5 rounded hover:bg-red-500/10 text-[#8C827A] hover:text-red-600 transition-colors cursor-pointer"
-              aria-label="Отменить синтез"
+              aria-label="Cancel generation"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -152,7 +152,7 @@ export const GeneratingPreviewNode = ({
               }}
               className="font-mono text-[8px] text-red-600/80 hover:text-red-700 underline cursor-pointer"
             >
-              Отмена
+              Cancel
             </button>
           )}
           <span className="font-mono text-[8px] font-bold text-[#A8A49E] tracking-widest uppercase">

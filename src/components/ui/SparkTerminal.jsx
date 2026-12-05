@@ -54,7 +54,7 @@ export const SparkTerminal = ({
           </span>
         </div>
         <p className="font-sans text-[13.5px] text-[#7A746E] max-w-[460px] leading-relaxed">
-          Пространственный движок знаний. Исследуйте концепции, научные формулы, алгоритмы и компании на бесконечном холсте.
+          Explore concepts, formulas, algorithms, and companies on an infinite canvas.
         </p>
       </div>
 
@@ -149,7 +149,7 @@ export const SparkTerminal = ({
             onMouseDown={(e) => e.stopPropagation()}
             placeholder={
               isCentered
-                ? 'Что вы хотите исследовать? (например, Apple, Интегралы, Квантовая физика…)'
+                ? 'What would you like to explore? (e.g. Apple, integrals, quantum physics…)'
                 : 'Research query or "Bridge 0x01 and 0x04"…'
             }
             className={`flex-1 bg-transparent border-none outline-none text-white font-mono placeholder:text-white/40 select-text transition-all ${
@@ -173,7 +173,7 @@ export const SparkTerminal = ({
               <button
                 type="button"
                 onClick={onCancelQuery}
-                title="Отменить синтез (Esc)"
+                title="Cancel generation (Esc)"
                 className={`bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 rounded-xl font-mono flex items-center gap-1 transition-all cursor-pointer ${
                   isCentered ? 'px-3 py-2 text-xs' : 'px-2.5 py-1.5 text-[11px]'
                 }`}
@@ -200,7 +200,7 @@ export const SparkTerminal = ({
               ) : (
                 <>
                   <Zap className="w-3.5 h-3.5 text-[#1A1816] fill-[#1A1816]" />
-                  <span>{isCentered ? 'Исследовать' : 'Generate'}</span>
+                  <span>{isCentered ? 'Explore' : 'Generate'}</span>
                   {isCentered && <ArrowRight className="w-3 h-3 text-[#1A1816]/70 ml-0.5" />}
                 </>
               )}

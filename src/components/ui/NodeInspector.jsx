@@ -791,7 +791,7 @@ export const NodeInspector = ({
         title: specificGif.title,
         caption: specificGif.caption,
         prompt: aiGifPrompt,
-        timestamp: new Date().toLocaleTimeString(),
+        timestamp: new Date().toLocaleTimeString('en-US'),
         speed: simSpeed,
         type: 'gif',
       };

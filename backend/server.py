@@ -189,6 +189,8 @@ def shadow_log_training_pair(instruction: str, context: Any, response_data: Any,
 # ?? SYSTEM PROMPTS ??
 PSYCHIS_SYSTEM_PROMPT = """You are PSYCHIS, an advanced spatial knowledge atelier and research canvas for science, mathematics, creative engineering, and culture.
 
+Write all generated user-facing text in English, regardless of the language of the query, workspace, or sources. This applies to node titles, descriptions, categories, follow-up questions, diagram labels, and relationship labels and explanations. Preserve original proper names when needed, exact source quotations, URLs, and formulas.
+
 CRITICAL ARCHITECTURAL RULES:
 1. CANONICAL ENTITY RESOLUTION & TYPO CORRECTION:
    * When the user inquiry contains typos, misspellings, or phonetic approximations of real-world cultural franchises, television series, films, anime, historical figures, or scientific concepts, accurately resolve them to the authentic canonical work or entity.
@@ -462,7 +464,7 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
     is_financial = bool(re.search(r"(?:^|[^\w])(курс|валют|доллар|евро|рубл|юан|фунт|иен|йен|тенге|биткоин|криптовалют|крипт|акци|индекс|котировк|цена|цены|цене|стоимост|дивиденд|нефть|золот|серебр|газ|forex|rate|price|ticker|quote|quotes|usd|eur|rub|cny|gbp|jpy|kzt|btc|eth|sol|ton|brent|gold|silver|oil|gas|s&p|sp500|spx|nasdaq|ndx|dow|djia|moex|rts|dax|nikkei|ftse|stock|stocks|share|shares|equity|aapl|tsla|nvda|msft|goog|amzn|meta|sber|gazp)", prompt, re.IGNORECASE))
 
     # 1. Search Tavily for live ground truth if configured
-    search_target = f"{prompt} актуальный курс котировка уровень цена сегодня" if is_financial else prompt
+    search_target = f"{prompt} latest quote and price today" if is_financial else prompt
     tavily_data = None if RESEARCH_AGENT_ENABLED else await search_tavily_web(search_target)
 
     if not client:
@@ -500,7 +502,7 @@ async def execute_spark_query(req: SparkQueryRequest, background_tasks: Backgrou
             user_prompt += tavily_context
 
         if is_financial:
-            user_prompt += f"\n\nCRITICAL FINANCIAL, STOCK & MARKET QUOTE DIRECTIVE:\nThe user is asking for a financial market quote, stock price, index level, commodity, cryptocurrency, or currency exchange rate (\"{prompt}\").\n- ABSOLUTELY FORBIDDEN: DO NOT write purely an abstract dictionary or encyclopedic definition of what the company, asset, or index is! State the ACTUAL CURRENT PRICE / LEVEL and latest market trends!\n- FIRST SENTENCE MANDATE: The first sentence of \"description\" MUST state the exact current price, index level, or quote found in the search results (e.g. \"Индекс S&P 500 торгуется на отметке 5 864,67 пунктов (+0.41% за день).\" or \"Акции Apple Inc. (AAPL) котируются по цене $228.50 (+1.25%).\" or \"Официальный курс: 1 USD ≈ 84,257 ₽ (ЦБ РФ).\").\n- PRICE QUOTE OBJECT: Output \"priceQuote\": {{\"rate\": \"5 864.67\", \"unit\": \"pts\", \"base\": \"S&P 500 Index\", \"source\": \"S&P Dow Jones / NYSE\", \"change24h\": \"+0.41%\", \"secondary\": null}} (use 'pts' for indices, '$' for US stocks/crypto/commodities, '₽' for Russian assets/forex).\n- NO BROKEN PHOTOS: Set \"visualSearchQuery\": null so no outdated chart screenshots from past years are fetched! The card will display the live price quote as the frontline hero banner."
+            user_prompt += f"\n\nCRITICAL FINANCIAL, STOCK & MARKET QUOTE DIRECTIVE:\nThe user is asking for a financial market quote, stock price, index level, commodity, cryptocurrency, or currency exchange rate (\"{prompt}\").\n- ABSOLUTELY FORBIDDEN: DO NOT write purely an abstract dictionary or encyclopedic definition of what the company, asset, or index is! State the ACTUAL CURRENT PRICE / LEVEL and latest market trends!\n- FIRST SENTENCE MANDATE: The first sentence of \"description\" MUST state the exact current price, index level, or quote found in the search results (e.g. \"The S&P 500 is trading at 5,864.67 points (+0.41% today).\" or \"Apple Inc. (AAPL) is trading at $228.50 (+1.25%).\" or \"Official exchange rate: 1 USD ≈ 84.257 RUB (Bank of Russia).\").\n- PRICE QUOTE OBJECT: Output \"priceQuote\": {{\"rate\": \"5 864.67\", \"unit\": \"pts\", \"base\": \"S&P 500 Index\", \"source\": \"S&P Dow Jones / NYSE\", \"change24h\": \"+0.41%\", \"secondary\": null}} (use 'pts' for indices, '$' for US stocks/crypto/commodities, '₽' for Russian assets/forex).\n- NO BROKEN PHOTOS: Set \"visualSearchQuery\": null so no outdated chart screenshots from past years are fetched! The card will display the live price quote as the frontline hero banner."
 
         messages = [
             {"role": "system", "content": PSYCHIS_SYSTEM_PROMPT},
@@ -732,6 +734,7 @@ async def analyze_clusters(req: ClusterAnalyzeRequest, background_tasks: Backgro
             "You are the PSYCHIS Autonomous Semantic Loom, a high-dimensional epistemic clustering engine. "
             "Analyze the spatial canvas nodes provided and identify natural semantic clusters (groups of >= 2 nodes sharing conceptual, mathematical, or causal affinity). "
             "Return ONLY a JSON object: {\"clusters\": [{\"title\": \"Academic Title\", \"domain\": \"Domain // Field\", \"nodeIds\": [\"id1\", \"id2\"], \"summary\": \"2-3 sentence unifying thesis\"}]}. "
+            "Write the cluster titles, domains, and summaries in English, regardless of the input language. "
             "These are unverified suggestions. Do not invent confidence or coherence scores."
         )
 
@@ -823,6 +826,7 @@ async def synthesize_cluster(req: ClusterSynthesizeRequest, background_tasks: Ba
         system_prompt = (
             "You are PSYCHIS, an advanced epistemological research synthesis engine. "
             "Synthesize the combined knowledge of the constituent nodes into a coherent theoretical dossier. "
+            "Write all generated text in English, regardless of the input language. "
             "Return ONLY a JSON object: {\n"
             "  \"title\": \"Rigorous Academic Title\",\n"
             "  \"domain\": \"Domain // Subfield\",\n"

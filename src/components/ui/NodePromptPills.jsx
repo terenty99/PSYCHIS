@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, ArrowRight, HelpCircle, X } from 'lucide-react';
+import { Sparkles, ArrowRight, X } from 'lucide-react';
 
 /**
  * Generates natural, context-aware popular inquiry questions for any node.
@@ -28,11 +28,6 @@ export function generateSmartQuestionsForNode(node) {
   const fullText = `${cleanTitle} ${category} ${description}`.toLowerCase();
   const lowerTitle = cleanTitle.toLowerCase();
 
-  // Detect Russian context (by content or user browser preference)
-  const isRussian =
-    /[а-яА-ЯёЁ]/.test(fullText) ||
-    (typeof navigator !== 'undefined' && (navigator.language?.startsWith('ru') || navigator.languages?.some((l) => l.startsWith('ru'))));
-
   // 1. TECHNOLOGY COMPANIES, BRANDS, ELECTRONICS, CORPORATIONS (e.g. Apple Inc., Google, Tesla, Microsoft, Nvidia)
   const isTechCompany =
     category.includes('company') ||
@@ -55,14 +50,6 @@ export function generateSmartQuestionsForNode(node) {
     (lowerTitle === 'apple' && (fullText.includes('computer') || fullText.includes('jobs') || fullText.includes('tech') || fullText.includes('company') || fullText.includes('device')));
 
   if (isTechCompany) {
-    if (isRussian) {
-      return [
-        `Главные продукты и экосистема ${cleanTitle}`,
-        `Плюсы и минусы устройств ${cleanTitle}`,
-        `История создания и роль основателей`,
-        `Рыночная капитализация и инновации`,
-      ];
-    }
     return [
       `Flagship products & ecosystem of ${cleanTitle}`,
       `Pros & cons of ${cleanTitle} devices`,
@@ -86,14 +73,6 @@ export function generateSmartQuestionsForNode(node) {
     );
 
   if (isFood) {
-    if (isRussian) {
-      return [
-        `Чем полезно ${cleanTitle}?`,
-        `Плюсы и минусы ${cleanTitle}`,
-        `Зачем нужно ${cleanTitle} в рационе?`,
-        `Вред и противопоказания`,
-      ];
-    }
     return [
       `Health benefits of ${cleanTitle}`,
       `Pros & cons of ${cleanTitle}`,
@@ -117,14 +96,6 @@ export function generateSmartQuestionsForNode(node) {
     lowerTitle.includes('linux');
 
   if (isSoftware) {
-    if (isRussian) {
-      return [
-        `Ключевые функции и возможности ${cleanTitle}`,
-        `Плюсы и минусы системы`,
-        `Как настроить и оптимизировать?`,
-        `Сравнение с конкурентами`,
-      ];
-    }
     return [
       `Key features & capabilities of ${cleanTitle}`,
       `Pros & cons of the system`,
@@ -153,14 +124,6 @@ export function generateSmartQuestionsForNode(node) {
     lowerTitle.includes('calculus');
 
   if (isStem) {
-    if (isRussian) {
-      return [
-        `Основные методы решения`,
-        `Где применяется на практике?`,
-        `Пошаговые примеры с решением`,
-        `Главные свойства и ограничения`,
-      ];
-    }
     return [
       `Key methods of solving ${cleanTitle}`,
       `Practical engineering applications`,
@@ -180,14 +143,6 @@ export function generateSmartQuestionsForNode(node) {
     fullText.includes('protagonist');
 
   if (isPerson) {
-    if (isRussian) {
-      return [
-        `Кто такой ${cleanTitle}?`,
-        `Главные достижения и биография`,
-        `Интересные факты и наследие`,
-        `С кем связан ${cleanTitle}?`,
-      ];
-    }
     return [
       `Who is ${cleanTitle}?`,
       `Key achievements & life story`,
@@ -197,14 +152,6 @@ export function generateSmartQuestionsForNode(node) {
   }
 
   // 6. DEFAULT / GENERAL CONCEPTS
-  if (isRussian) {
-    return [
-      `В чём суть ${cleanTitle}?`,
-      `Плюсы и ключевые преимущества`,
-      `Для чего нужно?`,
-      `Применение на практике`,
-    ];
-  }
 
   return [
     `Core principles of ${cleanTitle}`,
@@ -256,7 +203,7 @@ export const NodePromptPills = ({
               onDismiss();
             }}
             className="p-0.5 text-text-muted hover:text-text-primary rounded-full hover:bg-grey-medium/60 transition-colors cursor-pointer"
-            title="Скрыть подсказки"
+            title="Hide suggestions"
           >
             <X className="w-2.5 h-2.5" />
           </button>
@@ -272,7 +219,7 @@ export const NodePromptPills = ({
             onSelectPrompt?.(question, node.id);
           }}
           className="group bg-white-warm/95 hover:bg-[#2C2825] text-text-primary hover:text-white-pure border border-grey-medium hover:border-[#2C2825] px-2.5 py-1 rounded-full font-sans text-[11px] font-medium shadow-3xs hover:shadow-sm transition-all duration-150 flex items-center gap-1.5 cursor-pointer active:scale-95 backdrop-blur-xs"
-          title={`Исследовать вопрос: "${question}"`}
+          title={`Explore question: "${question}"`}
         >
           <Sparkles className="w-3 h-3 text-amber-600 group-hover:text-amber-400 shrink-0 transition-colors" />
           <span className="leading-tight">{question}</span>

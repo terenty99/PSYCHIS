@@ -352,6 +352,8 @@ Preserve the other fields required by the existing JSON schema.
 
 const PSYCHIS_DIRECT_SYSTEM_PROMPT = `You are PSYCHIS, an advanced spatial knowledge atelier and research canvas for science, mathematics, creative engineering, and culture.
 
+Write all generated user-facing text in English, regardless of the language of the query, workspace, or sources. This applies to node titles, descriptions, categories, follow-up questions, diagram labels, and relationship labels and explanations. Preserve original proper names when needed, exact source quotations, URLs, and formulas.
+
 CRITICAL ARCHITECTURAL RULES:
 1. CANONICAL ENTITY RESOLUTION & TYPO CORRECTION:
    * When the user inquiry contains typos, misspellings, or phonetic approximations of real-world cultural franchises, television series, films, anime, historical figures, or scientific concepts, accurately resolve them to the authentic canonical work or entity.
@@ -450,14 +452,14 @@ CRITICAL ARCHITECTURAL RULES:
    * ABSOLUTE PROHIBITION: DO NOT force a connection if the topics are unrelated!
 
 6. FINANCIAL, CURRENCY, EXCHANGE RATE, CRYPTO & LIVE QUOTES MANDATE:
-   * When the user inquiry is about an exchange rate, currency price, stock, cryptocurrency, or commodity (e.g. "курс доллара", "курс евро", "цена биткоина", "акции Apple", "USD/RUB", "Bitcoin price", "Brent crude"):
+   * When the user inquiry is about an exchange rate, currency price, stock, cryptocurrency, or commodity (e.g. "USD/RUB", "EUR exchange rate", "Bitcoin price", "Apple stock price", "Brent crude price"):
      - ABSOLUTE PROHIBITION ON PURE DEFINITIONS: NEVER output ONLY an encyclopedic or dictionary definition of what a currency or stock is! The user wants the ACTUAL RATE / NUMBER!
-     - EXACT VALUE IN FIRST SENTENCE: The very first sentence of "description" MUST prominently declare the latest exchange rate or price (e.g. "Официальный курс: 1 USD ≈ 84,257 ₽ (ЦБ РФ)." or "Current Spot: 1 BTC ≈ $65,400 USD.").
+     - EXACT VALUE IN FIRST SENTENCE: The very first sentence of "description" MUST prominently declare the latest exchange rate or price (e.g. "Official exchange rate: 1 USD ≈ 84.257 RUB (Bank of Russia)." or "Current Spot: 1 BTC ≈ $65,400 USD.").
      - PROMINENT PRICE QUOTE OBJECT: MUST output "priceQuote" object with:
        "rate": string with exact number (e.g. "84.257" or "65,400"),
        "unit": "₽" or "$" or "€",
        "base": "1 USD" or "1 EUR" or "1 BTC",
-       "source": "ЦБ РФ" or exchange name,
+       "source": "Bank of Russia" or exchange name,
        "secondary": market rate string if applicable (e.g. "86.473")
      - NO RANDOM BROKEN PHOTOS: Set "visualSearchQuery": null so no outdated chart screenshots from past years are fetched! The card will display the live price quote as the frontline hero banner.
 
@@ -1107,7 +1109,7 @@ export function buildPsychisUserPrompt(rawArgs) {
 
     userContent += `\n\nCRITICAL LIVE WEB PAGE ANALYSIS DIRECTIVE:
 The primary target is a live web page / URL: "${query}" (Domain: "${domainName}").
-1. Extract and formulate the authentic name/title of this website, organization, competition, event, project, or article (e.g. "Международная олимпиада школьников «Изумруд»").
+1. Extract and formulate the authentic name/title of this website, organization, competition, event, project, or article (e.g. "Emerald International School Olympiad").
 2. Set "category": authentic category (e.g. "academic competition // live portal", "news article", "documentation", etc.).
 3. Write a concise, factual 2-3 sentence description summarizing what this web page or organization actually does.
 4. ABSOLUTE PROHIBITION ON EQUATIONS: This is an online web resource or organization, NOT a physics paper. You MUST set "formula": null, "formulaType": null, "derivationSteps": [], and "schemaSvg": null! NEVER invent excursion tolerance bounds, kinematics equations, or mock physics formulas!
@@ -1152,7 +1154,7 @@ The primary target is a live web page / URL: "${query}" (Domain: "${domainName}"
     userContent += `\n\nCRITICAL FINANCIAL, STOCK & MARKET QUOTE EXTRACTION MANDATE:
 The user is specifically asking for a financial market quote, stock price, index level, commodity, cryptocurrency, or currency exchange rate ("${query}").
 - ABSOLUTELY FORBIDDEN: DO NOT write purely an abstract dictionary or encyclopedic definition of what the company, asset, currency, or index is! State the ACTUAL CURRENT PRICE / LEVEL and latest market trends!
-- FIRST SENTENCE MANDATE: The first sentence of "description" MUST prominently state the current quote, index level, or price (e.g. "Индекс S&P 500 торгуется на отметке 5 864,67 пунктов (+0.41% за день)." or "Акции Apple Inc. (AAPL) котируются по цене $228.50 (+1.25%)." or "Официальный курс: 1 USD ≈ 84,257 ₽ (ЦБ РФ).").
+- FIRST SENTENCE MANDATE: The first sentence of "description" MUST prominently state the current quote, index level, or price (e.g. "The S&P 500 is trading at 5,864.67 points (+0.41% today)." or "Apple Inc. (AAPL) is trading at $228.50 (+1.25%)." or "Official exchange rate: 1 USD ≈ 84.257 RUB (Bank of Russia).").
 - PRICE QUOTE OBJECT MANDATE: You MUST populate the "priceQuote" object in your JSON response:
   {
     "rate": "5 864.67",
@@ -1407,8 +1409,8 @@ export function extractStructuredPriceQuote(query, tavilyData, rawNode) {
       unit,
       base,
       source:
-        isRub && corpus.includes("ЦБ")
-          ? "ЦБ РФ"
+        isRub && /(?:ЦБ|Bank of Russia)/i.test(corpus)
+          ? "Bank of Russia"
           : isCrypto
             ? "CoinMarketCap / Live Spot"
             : source,
@@ -1467,7 +1469,7 @@ export async function queryGroqDirect(rawParams) {
   if (tavilyKey && query.length > 2) {
     try {
       const searchTarget = isFinancial
-        ? `${query} актуальный курс котировка уровень цена сегодня`
+        ? `${query} latest quote and price today`
         : query;
       const tRes = await searchTavily({
         capture,

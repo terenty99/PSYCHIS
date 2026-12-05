@@ -112,25 +112,25 @@ export function extractPriceQuote(nodeData) {
     if (title.includes('s&p') || title.includes('500')) baseLabel = 'S&P 500 Index';
     else if (title.includes('nasdaq')) baseLabel = 'NASDAQ Composite';
     else if (title.includes('dow')) baseLabel = 'Dow Jones Industrial';
-    else if (title.includes('moex') || title.includes('мосбирж')) baseLabel = 'Индекс МосБиржи';
-    else if (title.includes('rts') || title.includes('ртс')) baseLabel = 'Индекс РТС';
+    else if (title.includes('moex') || title.includes('мосбирж')) baseLabel = 'MOEX Russia Index';
+    else if (title.includes('rts') || title.includes('ртс')) baseLabel = 'RTS Index';
     else if (title.includes('nikkei')) baseLabel = 'Nikkei 225';
     else if (title.includes('dax')) baseLabel = 'DAX Index';
 
     if (desc.includes('S&P')) source = 'S&P Dow Jones Indices';
     else if (desc.includes('NASDAQ')) source = 'NASDAQ';
-    else if (desc.includes('Московск') || desc.includes('MOEX')) source = 'Московская Биржа';
+    else if (desc.includes('Московск') || desc.includes('MOEX')) source = 'Moscow Exchange';
   } else if (isStock) {
     badgeLabel = 'Equity Quote';
     unit = /(?:RUB|руб|₽)/i.test(desc) ? '₽' : /(?:EUR|евро|€)/i.test(desc) ? '€' : '$';
     if (title.includes('apple') || title.includes('aapl')) baseLabel = 'Apple Inc. (AAPL)';
     else if (title.includes('tesla') || title.includes('tsla')) baseLabel = 'Tesla Inc. (TSLA)';
     else if (title.includes('nvidia') || title.includes('nvda')) baseLabel = 'NVIDIA Corp. (NVDA)';
-    else if (title.includes('сбер') || title.includes('sber')) baseLabel = 'Сбербанк (SBER)';
-    else if (title.includes('газпром') || title.includes('gazp')) baseLabel = 'Газпром (GAZP)';
+    else if (title.includes('сбер') || title.includes('sber')) baseLabel = 'Sberbank (SBER)';
+    else if (title.includes('газпром') || title.includes('gazp')) baseLabel = 'Gazprom (GAZP)';
 
     if (unit === '$') source = 'NYSE / NASDAQ';
-    else if (unit === '₽') source = 'Московская Биржа';
+    else if (unit === '₽') source = 'Moscow Exchange';
   } else if (isCrypto) {
     badgeLabel = 'Crypto Quote';
     unit = '$';
@@ -142,8 +142,8 @@ export function extractPriceQuote(nodeData) {
   } else if (isCommodity) {
     badgeLabel = 'Commodity Quote';
     unit = '$';
-    if (title.includes('brent') || title.includes('нефть')) baseLabel = 'Нефть Brent (ICE)';
-    else if (title.includes('золот') || title.includes('gold')) baseLabel = 'Золото (XAU/USD)';
+    if (title.includes('brent') || title.includes('нефть')) baseLabel = 'Brent Crude (ICE)';
+    else if (title.includes('золот') || title.includes('gold')) baseLabel = 'Gold (XAU/USD)';
     source = 'Commodity Market';
   } else {
     badgeLabel = 'Live Rate';
@@ -153,7 +153,7 @@ export function extractPriceQuote(nodeData) {
     else if (title.includes('тенге') || title.includes('kzt')) baseLabel = '1 KZT';
     else if (title.includes('доллар') || title.includes('usd')) baseLabel = '1 USD';
     unit = /(?:RUB|руб|₽)/i.test(desc) ? '₽' : '$';
-    if (desc.includes('ЦБ')) source = 'ЦБ РФ';
+    if (/(?:ЦБ|Bank of Russia)/i.test(desc)) source = 'Bank of Russia';
   }
 
   // ROBUST RATE NUMBER EXTRACTION
@@ -505,12 +505,12 @@ export const SpawnedNode = ({
 
         <div className="flex items-center justify-between font-mono text-[8.5px] text-white/70 pt-2 border-t border-white/10 mt-2">
           <span className="truncate flex items-center gap-1">
-            <span className="text-white/40">Ист.:</span>
+            <span className="text-white/40">Source:</span>
             <b className="text-white/95 truncate max-w-[170px]">{quote.source}</b>
           </span>
           {quote.secondary && (
             <span className="text-white/80 bg-white/10 border border-white/10 px-1.5 py-0.5 rounded text-[8px]">
-              Рынок: ~{quote.secondary}
+              Market: ~{quote.secondary}
             </span>
           )}
         </div>

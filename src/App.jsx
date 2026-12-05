@@ -2411,7 +2411,7 @@ export function App() {
             snippet:
               snippet ||
               (text && !text.startsWith("[Live Web Reference") ? text : null),
-            clippedAt: new Date().toLocaleTimeString([], {
+            clippedAt: new Date().toLocaleTimeString("en-US", {
               hour: "2-digit",
               minute: "2-digit",
             }),
