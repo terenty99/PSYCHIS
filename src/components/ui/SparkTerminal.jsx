@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Zap, Sparkles, Sliders, ArrowRight, X } from 'lucide-react';
+import { Sparkles, Sliders, ArrowRight, X } from 'lucide-react';
 import { PsychisLogo } from './PsychisLogo';
 import { useSparkTelemetry } from '../../hooks/useSparkTelemetry';
 
@@ -36,7 +36,7 @@ export const SparkTerminal = ({
       className={`fixed z-[65] left-1/2 -translate-x-1/2 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col items-center pointer-events-none ${
         isCentered
           ? 'top-[40%] -translate-y-1/2 w-[720px] max-w-[92vw]'
-          : 'top-[calc(100%-3.5rem)] translate-y-0 w-[740px] max-w-[min(740px,calc(100vw-120px))]'
+          : 'top-[calc(100%-3.75rem)] translate-y-0 w-[740px] max-w-[calc(100vw-80px)] sm:max-w-[calc(100vw-120px)]'
       }`}
     >
       {/* Hero Welcome Header (Centered on Start) */}
@@ -54,7 +54,7 @@ export const SparkTerminal = ({
           </span>
         </div>
         <p className="font-sans text-[13.5px] text-[#7A746E] max-w-[460px] leading-relaxed">
-          Explore concepts, formulas, algorithms, and companies on an infinite canvas.
+          Explore a question on an infinite canvas.
         </p>
       </div>
 
@@ -64,14 +64,13 @@ export const SparkTerminal = ({
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => inputRef.current?.focus()}
-        className={`relative flex items-center w-full px-3.5 rounded-2xl bg-[#0F121A] text-white border border-white/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_16px_36px_rgba(0,0,0,0.4),0_0_24px_rgba(0,0,0,0.2)] select-none pointer-events-auto cursor-text transition-all duration-500 ${
+        className={`relative flex items-center w-full px-2.5 rounded-xl bg-[#0F121A] text-white border border-white/15 shadow-[0_6px_18px_rgba(0,0,0,0.16)] select-none pointer-events-auto cursor-text transition-all duration-500 ${
           isCentered
-            ? 'h-13 py-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.35),0_0_30px_rgba(0,0,0,0.15)] border-white/30'
+            ? 'h-14'
             : 'h-11'
         }`}
         role="search"
-        aria-label="Obsidian spark terminal command line"
-        style={{ backgroundColor: '#0F121A', color: '#FFFFFF' }}
+        aria-label="Spark search"
       >
         {/* Interactive Telemetry Indicator */}
         <button
@@ -83,7 +82,7 @@ export const SparkTerminal = ({
             refreshTelemetry();
             if (onOpenSettings) onOpenSettings();
           }}
-          className="flex items-center gap-2 font-mono text-[11px] text-white/70 border-r border-white/20 pr-3.5 mr-3 shrink-0 hover:text-white transition-colors cursor-pointer group"
+          className="flex items-center gap-2 font-mono text-[11px] text-white/70 border-r border-white/20 pr-2.5 mr-2.5 shrink-0 hover:text-white transition-colors cursor-pointer group"
           title="Click to configure AI Engine & API Keys"
           aria-label="AI telemetry status and settings"
         >
@@ -97,7 +96,7 @@ export const SparkTerminal = ({
             }}
             aria-hidden="true"
           />
-          <span className="truncate max-w-[160px] sm:max-w-[200px]">
+          <span className="hidden sm:inline truncate max-w-[180px]">
             {isGenerating ? (
               <span className="text-amber-400 font-semibold animate-pulse">spark: synthesizing…</span>
             ) : (
@@ -130,14 +129,11 @@ export const SparkTerminal = ({
             e.stopPropagation();
             inputRef.current?.focus();
           }}
-          className="flex-1 flex items-center gap-2"
+          className="flex-1 min-w-0 flex items-center gap-2"
         >
           <label htmlFor="spark-input" className="sr-only">
-            PSYCHIS Spark Command Line
+            Research question
           </label>
-          <span className="font-mono text-[11px] text-white/50 font-medium shrink-0" aria-hidden="true">
-            &gt; psychis://spark
-          </span>
 
           <input
             ref={inputRef}
@@ -149,11 +145,11 @@ export const SparkTerminal = ({
             onMouseDown={(e) => e.stopPropagation()}
             placeholder={
               isCentered
-                ? 'What would you like to explore? (e.g. Apple, integrals, quantum physics…)'
-                : 'Research query or "Bridge 0x01 and 0x04"…'
+                ? 'What would you like to explore?'
+                : 'Ask a question or connect ideas…'
             }
-            className={`flex-1 bg-transparent border-none outline-none text-white font-mono placeholder:text-white/40 select-text transition-all ${
-              isCentered ? 'text-[13px]' : 'text-xs'
+            className={`flex-1 min-w-0 bg-transparent border-none outline-none text-white font-sans placeholder:text-white/60 select-text transition-all ${
+              isCentered ? 'text-sm' : 'text-[13px]'
             }`}
             spellCheck={false}
             autoComplete="off"
@@ -187,7 +183,7 @@ export const SparkTerminal = ({
               id="spark-generate-btn"
               type="submit"
               disabled={isGenerating || !query.trim()}
-              className={`bg-white-pure hover:bg-[#EAE8E4] disabled:opacity-40 disabled:hover:bg-white-pure text-[#1A1816] rounded-xl font-mono font-semibold flex items-center gap-1.5 transition-all duration-150 shrink-0 cursor-pointer shadow-sm hover:-translate-y-0.5 disabled:hover:translate-y-0 active:scale-95 ${
+              className={`bg-white-pure hover:bg-[#EAE8E4] disabled:opacity-50 disabled:hover:bg-white-pure text-[#1A1816] rounded-lg font-sans font-semibold flex items-center gap-1.5 transition-all duration-150 shrink-0 cursor-pointer disabled:cursor-default ${
                 isCentered ? 'px-4 py-2 text-xs' : 'px-4 py-1.5 text-[11px]'
               }`}
               aria-label="Generate knowledge synthesis"
@@ -199,9 +195,8 @@ export const SparkTerminal = ({
                 </>
               ) : (
                 <>
-                  <Zap className="w-3.5 h-3.5 text-[#1A1816] fill-[#1A1816]" />
                   <span>{isCentered ? 'Explore' : 'Generate'}</span>
-                  {isCentered && <ArrowRight className="w-3 h-3 text-[#1A1816]/70 ml-0.5" />}
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </>
               )}
             </button>
