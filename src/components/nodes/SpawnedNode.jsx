@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { SmartGlassPanel } from '../ui/SmartGlassPanel';
 import { MathFormula } from '../../utils/mathRenderer';
 import { MetricContent } from './MetricContent';
-import { CardMetadata } from './CardMetadata';
 import { ArrowUpRight } from 'lucide-react';
 
 export function extractPriceQuote(nodeData) {
@@ -405,7 +404,7 @@ export const SpawnedNode = ({
 
   // Common UI Partial Renderers
   const renderHeader = () => (
-    <CardMetadata category={node.data.category} status={node.data.status} />
+    <div aria-hidden="true" className="min-h-[22px] mb-2 border-b border-grey-medium" />
   );
 
   const renderTitle = () => (
@@ -748,7 +747,7 @@ export const SpawnedNode = ({
   const renderFooter = () => (
     <div className="flex flex-col w-full mt-auto">
       {renderClippedReferences()}
-      <div className="flex justify-between items-center gap-3 font-sans text-[10px] pt-2 border-t border-grey-soft">
+      <div className="flex justify-between items-center gap-3 font-sans text-[10px] pt-2 border-t border-grey-medium">
         <span className="min-w-0 text-text-secondary truncate" title={node.data.source || node.data.institution || ''}>
           {node.data.source || node.data.institution || ''}
         </span>

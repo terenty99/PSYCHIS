@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { SmartGlassPanel } from '../ui/SmartGlassPanel';
-import { CardMetadata } from './CardMetadata';
 import {
   Play,
   Maximize2,
@@ -270,7 +269,7 @@ export const VideoNode = ({
       </div>
 
       {/* 2. HEADER & METADATA */}
-      <CardMetadata category={data.category} status={data.status} fallbackCategory="Video" />
+      <div aria-hidden="true" className="min-h-[22px] mb-2 border-b border-grey-medium" />
 
       {/* 3. TITLE */}
       <h3 className="font-display text-[13.5px] font-semibold text-text-primary mb-1.5 leading-snug line-clamp-2">
@@ -283,7 +282,7 @@ export const VideoNode = ({
       </p>
 
       {/* 6. FOOTER */}
-      <div className="pt-2 border-t border-grey-medium/60 flex items-center justify-between gap-3 text-text-secondary font-sans text-[10px]">
+      <div className="pt-2 border-t border-grey-medium flex items-center justify-between gap-3 text-text-secondary font-sans text-[10px]">
         <span className="min-w-0 truncate" title={data.source || platformLabel}>{data.source || platformLabel}</span>
         <button
           type="button"
