@@ -1,8 +1,9 @@
-import { researchStatusLabel } from '../../utils/researchStatus.js';
 import React, { useState, useEffect } from 'react';
 import { SmartGlassPanel } from '../ui/SmartGlassPanel';
 import { MathFormula } from '../../utils/mathRenderer';
 import { MetricContent } from './MetricContent';
+import { CardMetadata } from './CardMetadata';
+import { ArrowUpRight } from 'lucide-react';
 
 export function extractPriceQuote(nodeData) {
   if (!nodeData) return null;
@@ -404,17 +405,7 @@ export const SpawnedNode = ({
 
   // Common UI Partial Renderers
   const renderHeader = () => (
-    <div className="flex items-start justify-between gap-2 pb-1.5 mb-2 border-b border-grey-medium">
-      <div className="flex items-start gap-1.5 font-mono text-[9.5px] font-semibold text-text-primary uppercase leading-snug flex-1 min-w-0">
-        <span className="text-amber-600 text-xs shrink-0 leading-none mt-0.5">✦</span>
-        <span className="break-words" title={node.data.category || 'CREATIVE ARTIFACT'}>
-          {node.data.category || 'CREATIVE ARTIFACT'}
-        </span>
-      </div>
-      <span className="font-mono text-[7.5px] font-semibold text-text-primary bg-grey-soft border border-grey-medium px-1.5 py-0.5 rounded uppercase shrink-0 whitespace-nowrap mt-0.5">
-        {researchStatusLabel(node.data.status, 'ARTIFACT')}
-      </span>
-    </div>
+    <CardMetadata category={node.data.category} status={node.data.status} />
   );
 
   const renderTitle = () => (
@@ -618,7 +609,7 @@ export const SpawnedNode = ({
           e.stopPropagation();
           onInspect?.(node.id);
         }}
-        title="Click to inspect visual artifact"
+        title="View image details"
       >
         <div
           className="w-full overflow-hidden flex items-center justify-center relative bg-[#ECEAE4]/30"
@@ -668,16 +659,10 @@ export const SpawnedNode = ({
             />
           )}
 
-          {/* Media Type Badge */}
-          <div className="absolute top-2 left-2 flex items-center">
-            <div className="font-mono text-[7.5px] font-bold bg-[#0F121A]/85 backdrop-blur-xs text-white px-2 py-0.5 rounded shadow-xs tracking-wider flex items-center gap-1 shrink-0">
-              <span>PHOTO</span>
-            </div>
-          </div>
         </div>
 
         {primaryMedia.caption && (
-          <div className="px-2.5 py-1 bg-white-warm border-t border-grey-soft font-mono text-[8px] text-text-muted truncate">
+          <div className="px-2.5 py-1 bg-white-warm border-t border-grey-soft font-sans text-[10px] text-text-secondary truncate" title={primaryMedia.caption}>
             {primaryMedia.caption}
           </div>
         )}
@@ -763,11 +748,11 @@ export const SpawnedNode = ({
   const renderFooter = () => (
     <div className="flex flex-col w-full mt-auto">
       {renderClippedReferences()}
-      <div className="flex justify-between items-center font-mono text-[8px] pt-1.5 border-t border-grey-soft">
-        <span className="text-text-muted truncate max-w-[140px]">
-          {node.data.source || node.data.institution || node.data.category || 'Research Dossier'}
+      <div className="flex justify-between items-center gap-3 font-sans text-[10px] pt-2 border-t border-grey-soft">
+        <span className="min-w-0 text-text-secondary truncate" title={node.data.source || node.data.institution || ''}>
+          {node.data.source || node.data.institution || ''}
         </span>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -778,20 +763,21 @@ export const SpawnedNode = ({
                 : `https://html.duckduckgo.com/html/?q=${encodeURIComponent(node.data?.title || 'research')}`;
               onOpenBrowser?.(validUrl);
             }}
-            className="text-[#645e57] hover:text-[#2B2724] font-medium hover:underline cursor-pointer flex items-center gap-0.5 transition-colors"
+            className="text-text-secondary hover:text-text-primary font-medium hover:underline cursor-pointer flex items-center gap-0.5 transition-colors"
             title="Open source in built-in browser"
           >
-            <span>🌐</span> browser
+            Open source <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={(e) => {
               if (e.ctrlKey || e.metaKey || e.shiftKey) return;
               e.stopPropagation();
               onInspect?.(node.id);
             }}
-            className="text-text-primary font-semibold hover:underline cursor-pointer"
+            className="text-text-primary font-medium hover:underline cursor-pointer"
           >
-            view +
+            Details
           </button>
         </div>
       </div>
@@ -902,9 +888,11 @@ export const SpawnedNode = ({
                 }}
               />
             )}
-            <div className="absolute top-1.5 right-1.5 font-mono text-[7px] font-bold bg-[#0F121A]/85 text-white px-1.5 py-0.5 rounded shadow-xs">
-              {isGif ? '60FPS' : 'PHOTO'}
-            </div>
+            {isGif && (
+              <span className="absolute top-2 right-2 font-sans text-[10px] bg-[#0F121A]/80 text-white px-1.5 py-0.5 rounded">
+                Animation
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -965,9 +953,11 @@ export const SpawnedNode = ({
                 }}
               />
             )}
-            <div className="absolute top-1.5 left-1.5 font-mono text-[7px] font-bold bg-[#0F121A]/85 text-white px-1.5 py-0.5 rounded shadow-xs">
-              {isGif ? '60FPS' : 'PHOTO'}
-            </div>
+            {isGif && (
+              <span className="absolute top-2 left-2 font-sans text-[10px] bg-[#0F121A]/80 text-white px-1.5 py-0.5 rounded">
+                Animation
+              </span>
+            )}
           </div>
           <div className="flex-1 min-w-0 p-4 flex flex-col justify-between">
             <div>

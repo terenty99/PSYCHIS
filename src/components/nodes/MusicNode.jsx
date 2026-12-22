@@ -1,6 +1,6 @@
-import { researchStatusLabel } from '../../utils/researchStatus.js';
 import React, { useState, useMemo, useEffect } from 'react';
 import { SmartGlassPanel } from '../ui/SmartGlassPanel';
+import { CardMetadata } from './CardMetadata';
 import { useGlobalAudio } from '../../hooks/useGlobalAudio';
 import { searchMusicTracks, resolveFullTrackAudio } from '../../utils/visualSearchEngine';
 import {
@@ -450,17 +450,7 @@ export const MusicNode = ({
       </div>
 
       {/* 2. HEADER & METADATA */}
-      <div className="flex items-center justify-between mb-1.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-          <span className="font-mono text-[8px] font-bold uppercase tracking-wider text-text-muted truncate">
-            {data.category || 'Acoustic Theory & Sound Design'}
-          </span>
-        </div>
-        <span className="font-mono text-[8px] bg-grey-soft text-text-secondary px-1.5 py-0.5 rounded border border-grey-medium/70 shrink-0">
-          {researchStatusLabel(data.status, 'acoustic artifact')}
-        </span>
-      </div>
+      <CardMetadata category={data.category} status={data.status} fallbackCategory="Music" />
 
       {/* 3. TITLE */}
       <h3 className="font-display text-[13px] font-semibold text-text-primary mb-1.5 leading-snug line-clamp-2">
@@ -473,8 +463,8 @@ export const MusicNode = ({
       </p>
 
       {/* 6. FOOTER */}
-      <div className="pt-2 border-t border-grey-medium/60 flex items-center justify-between text-text-muted font-mono text-[8px]">
-        <span className="truncate max-w-[180px]">{data.source || 'PSYCHIS Acoustic Mesh'}</span>
+      <div className="pt-2 border-t border-grey-medium/60 flex items-center justify-between gap-3 text-text-secondary font-sans text-[10px]">
+        <span className="min-w-0 truncate" title={data.source || musicData.source || ''}>{data.source || musicData.source || ''}</span>
         <button
           type="button"
           data-interactive="true"
@@ -483,9 +473,9 @@ export const MusicNode = ({
             e.stopPropagation();
             onInspect?.(node.id);
           }}
-          className="hover:text-text-primary underline cursor-pointer transition-colors"
+          className="shrink-0 text-text-primary font-medium hover:underline cursor-pointer transition-colors"
         >
-          Inspect Audio Dossier →
+          Details
         </button>
       </div>
     </SmartGlassPanel>

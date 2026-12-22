@@ -1,11 +1,11 @@
-import { researchStatusLabel } from '../../utils/researchStatus.js';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { SmartGlassPanel } from '../ui/SmartGlassPanel';
+import { CardMetadata } from './CardMetadata';
 import {
   Play,
   Maximize2,
+  Minimize2,
   RotateCcw,
-  Tv,
 } from 'lucide-react';
 import { searchWebVideos } from '../../utils/visualSearchEngine';
 
@@ -28,6 +28,7 @@ export const VideoNode = ({
   const videoData = data.videoData || {};
   const videoId = videoData.videoId || (videoData.url?.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([^&?/#\s]{11})/i)?.[1]) || null;
   const platform = videoData.platform || (videoId ? 'youtube' : 'web');
+  const platformLabel = platform.toLowerCase() === 'youtube' ? 'YouTube' : platform === 'web' ? 'Video' : platform;
   const thumbnail = videoData.thumbnail || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : (data.primaryPhoto?.url || data.photos?.[0]?.url || ''));
 
   // Auto-resolve video if videoId missing
@@ -195,12 +196,11 @@ export const VideoNode = ({
 
               {/* Top Source Badge */}
               <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
-                <span className="font-mono text-[8px] font-bold uppercase bg-black/80 text-white px-2 py-0.5 rounded backdrop-blur-md border border-white/10 tracking-wider flex items-center gap-1">
-                  <Tv className="w-3 h-3 text-red-500" />
-                  {platform.toUpperCase()} VIDEO
+                <span className="font-sans text-[10px] font-medium bg-black/65 text-white px-2 py-0.5 rounded">
+                  {platformLabel}
                 </span>
                 {videoData.duration && (
-                  <span className="font-mono text-[8px] bg-black/70 text-[#C4C0BA] px-1.5 py-0.5 rounded backdrop-blur-md">
+                  <span className="font-sans text-[10px] bg-black/65 text-white/85 px-1.5 py-0.5 rounded tabular-nums">
                     {videoData.duration}
                   </span>
                 )}
@@ -258,33 +258,19 @@ export const VideoNode = ({
               data-interactive="true"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={handleToggleTheater}
-              className={`px-2 py-1 rounded font-mono text-[9px] font-bold flex items-center gap-1 transition-all cursor-pointer backdrop-blur-md shadow-md ${
-                isTheater
-                  ? 'bg-amber-500 text-black shadow-amber-500/30'
-                  : 'bg-black/80 hover:bg-black text-white/90 border border-white/15 hover:text-white'
-              }`}
-              title="Toggle Theater Mode (Expands card to 780px)"
-              aria-label="Theater mode"
+              className="w-7 h-7 rounded-md bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-colors cursor-pointer"
+              title={isTheater ? 'Restore video size' : 'Expand video'}
+              aria-label={isTheater ? 'Restore video size' : 'Expand video'}
+              aria-pressed={isTheater}
             >
-              <span>{isTheater ? 'COMPACT' : 'THEATER'}</span>
-              <Maximize2 className="w-2.5 h-2.5" />
+              {isTheater ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
       </div>
 
       {/* 2. HEADER & METADATA */}
-      <div className="flex items-center justify-between mb-1.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
-          <span className="font-mono text-[8px] font-bold uppercase tracking-wider text-text-muted truncate">
-            {data.category || 'Audiovisual Masterclass'}
-          </span>
-        </div>
-        <span className="font-mono text-[8px] bg-grey-soft text-text-secondary px-1.5 py-0.5 rounded border border-grey-medium/70 shrink-0">
-          {researchStatusLabel(data.status, 'video dossier')}
-        </span>
-      </div>
+      <CardMetadata category={data.category} status={data.status} fallbackCategory="Video" />
 
       {/* 3. TITLE */}
       <h3 className="font-display text-[13.5px] font-semibold text-text-primary mb-1.5 leading-snug line-clamp-2">
@@ -297,8 +283,8 @@ export const VideoNode = ({
       </p>
 
       {/* 6. FOOTER */}
-      <div className="pt-2 border-t border-grey-medium/60 flex items-center justify-between text-text-muted font-mono text-[8px]">
-        <span className="truncate max-w-[180px]">{data.source || 'PSYCHIS Video Stream'}</span>
+      <div className="pt-2 border-t border-grey-medium/60 flex items-center justify-between gap-3 text-text-secondary font-sans text-[10px]">
+        <span className="min-w-0 truncate" title={data.source || platformLabel}>{data.source || platformLabel}</span>
         <button
           type="button"
           data-interactive="true"
@@ -307,9 +293,9 @@ export const VideoNode = ({
             e.stopPropagation();
             onInspect?.(node.id);
           }}
-          className="hover:text-text-primary underline cursor-pointer transition-colors"
+          className="shrink-0 text-text-primary font-medium hover:underline cursor-pointer transition-colors"
         >
-          Inspect Dossier →
+          Details
         </button>
       </div>
     </SmartGlassPanel>
